@@ -1,96 +1,88 @@
 # Simple Controller for Android
 
-Simple Controller is a customizable controller built for playing with one finger. Make your own layouts with buttons, sticks, touchpads and pages, or start with the included GTA 6 Prep layout. Try controls in Practice before connecting a receiver.
+Create a controller that fits your reach. Try moving with one finger, steering while accelerating or aiming while firing. In **Practice**, you can try the buttons, sticks and touchpads without connecting a game.
 
-## Install the Android community preview
+**Android community preview 0.24.1-preview10 (build 32)** · Android 7 or newer. This guide covers the latest Pico connection options. The signed APK is unchanged.
 
-The community APK is **SimpleController-Android-0.24.1-preview10.apk**. Downloads and beginner videos are on [community downloads](https://github.com/kortorder/simplecontroller-android/releases).
+[Download the Android APK](https://github.com/kortorder/simplecontroller-android/releases/download/v0.24.1-preview10/SimpleController-Android-0.24.1-preview10.apk) · [Release and checksums](https://github.com/kortorder/simplecontroller-android/releases/tag/v0.24.1-preview10) · [Setup FAQ](FAQ.txt) · [Beginner video • 3:30](https://github.com/kortorder/simplecontroller-android/raw/refs/heads/main/videos/Simple-Controller-Beginner-Guide.mp4) · [iPhone app](https://github.com/kortorder/simplecontroller-ios)
 
-Download the APK on **Android 7 or newer**, open it and follow the phone’s installer prompts. If prompted, allow the app you used to open this APK to install it. Version **0.24.1-preview10 (32)** uses the same community application ID as earlier previews. Install it over that preview to keep its saved data. The community preview also installs alongside the original app, which has its own application ID and profiles.
+## Get started
 
-## Beginner help and PC safety in 0.24
+1. Download **SimpleController-Android-0.24.1-preview10.apk** on your Android phone. Open the download and follow Android’s installer prompts. If asked, allow the app you used to open the APK to install it. You can switch that permission off afterward.
+2. To update an earlier signed community preview, install over it to keep your saved data. The original Android app has a different identity and its own profiles. The two apps can be installed side by side.
+3. New installations open an eight-page picture guide. Use **Support** in **Bridge menu** or **All controls** to replay it, find the receiver and see setup steps. Existing installations keep their profiles.
+4. Open **All controls → Profiles → Game starters**. Choose Shooter, Racing, Sports or Open World. Each selection makes an editable copy. **Use standard controller** gives you the original layout. Each starter has a **Menus** page with D-pad and menu controls. Try the buttons in Practice, then edit the layout to suit your reach.
 
-New installations open an eight-page illustrated tour with Next, Back and Skip. Existing profiles open normally. Use **Support** in Bridge menu or All controls to replay the tour, read Windows, Mac and console setup instructions, or open the FAQ, receiver download and videos.
+For a lower-left layout, download the [GTA 6 Prep sample](profiles/GTA-6-Prep.simplecontroller-profile.json). Use **Import controller profile** on Android and keep your existing profiles. The sample includes lower-left sticks, repeat at full forward and a direct aim-and-fire pad. Game assignments are provisional. See the [sample notes](profiles/GTA-6-Prep-Android.txt).
 
-Windows PC play needs the free [receiver software](receiver/) on the same network; enter its printed IPv4 address and port (42734 by default). No Pico or adaptive controller is needed for this route. With the updated receiver, Android negotiates a three-second input lease and renews it while active. Lost acknowledgements release local actions and reconnect from neutral. Old receiver compatibility remains available with a visible warning that Wi-Fi-loss cleanup is unavailable.
+## Choose a connection
 
-Mac play now uses the same free package: start **Start-Mac-Receiver.command** on macOS 13 or later with Python 3.10 or later, grant the named Terminal/Python process Accessibility permission, then choose **Windows / Mac receiver** in the app and enter the Mac's IPv4 address and port **42734**. Existing layouts map left stick to WASD, right stick to mouse movement, LT to right-click and RT to left-click. The D-pad and other buttons map to configurable keys. This preserves saved phone layouts and the Windows connection.
+Open **Bridge menu → Connection settings**, select a destination and tap **Connect** after entering the address and port. Put the phone and receiver on the same trusted home network. A computer can use Ethernet. Avoid an isolated guest network.
 
-The Mac receiver sends keyboard and mouse input, **not a native virtual Xbox gamepad**. Movement keys and trigger clicks are digital; partial trigger pressure and analog steering are not reproduced. Use games that accept keyboard and mouse, and match the game's key bindings. No Pico, Windows driver or paid receiver is needed. [Mac setup and mappings](receiver/README.md) · [Connection FAQ](FAQ.txt).
+| Destination | Setting on Android | Address and port |
+| --- | --- | --- |
+| Windows | **Windows / Mac receiver** | Computer IPv4 address and **42734** |
+| Mac | **Windows / Mac receiver** | Computer IPv4 address and **42734** |
+| Xbox Adaptive Controller | **Pico W / Xbox bridge (SCX2)** | Phone Pico IPv4 address and **42736** |
+| Xbox with an Omni2 chair joystick | Same **SCX2** setting | Same phone Pico address and **42736** |
 
-This preview preserves the 0.23 Android feature set and adds help and PC protection. It does not claim complete parity with later iPhone releases. The instructional videos demonstrate the iPhone app; consult [FAQ.txt](FAQ.txt) for platform differences and supported hardware.
+### Windows or Mac
 
-## Cronus Zen adjustable USB candidate in 0.23
+[Download PC-Receiver.zip](https://github.com/kortorder/simplecontroller-android/releases/download/v0.24.1-preview10/PC-Receiver.zip) on the computer, extract it, and follow the [receiver setup guide](receiver/README.md). Both setups use free software and Python 3.10 or later. Neither requires a Pico or adaptive controller. Leave the receiver window open and enter the address and port printed there.
 
-The added **USB adjustable (Cronus Zen)** trigger choice keeps the percentages in existing payloads, such as `LT:0.5,RT:0.7`. It requires the matching XInput-mode phone Pico firmware and a Cronus Zen. It uses a separate connection format and never silently falls back to full presses or the analog circuit. Existing profiles, layouts and connection settings are not rewritten.
+- **Windows.** Use a 64-bit Intel/AMD computer and 64-bit Python. Install the archived ViGEmBus 1.22.0 virtual controller driver linked in the guide. Run **Setup-Windows-Receiver.bat** once, then **Start-Windows-Receiver.bat** when you play. The receiver supports gamepad, keyboard and mouse input.
+- **Mac.** On macOS 13 or later run **Start-Mac-Receiver.command**. Follow the Accessibility instructions for the named launcher. The receiver maps left stick to WASD, right stick to mouse movement, LT to right-click and RT to left-click. Other buttons map to keys. Use **Configure-Mac-Receiver.command** to change them. The game must accept keyboard and mouse input. Mac has no native virtual Xbox gamepad, analog steering or partial trigger pressure through this route.
 
-The original Adaptive Controller USB mode, trigger circuit mode, Windows receiver and legacy ConsoleBridge remain available. For the chair setup, the planned route keeps the chair Pico connected to the Adaptive Controller and combines that controller with the Zen using Xbox Controller Assist. The phone Pico's external-right-stick build keeps its own right-stick output neutral so the chair remains in charge. **Zen and combined-chair hardware acceptance is still pending**; this is a software candidate, not a verified plug-and-play hardware claim. See [trigger modes and compatibility](USB_TRIGGER_OUTPUT.md).
+The current receiver and Android app renew a three-second connection while active. If acknowledgments stop, the app releases local actions and reconnects with all controls at rest. An older receiver can show a warning that Wi-Fi-loss cleanup is unavailable. Use the linked package for the current behavior.
 
-## USB LT and RT in 0.22.0
+### Xbox and the optional Omni2 joystick
 
-Open **Bridge menu → Connection settings**, choose **Pico W / Xbox bridge (SCX2)**, then choose **LT and RT output → USB buttons (full press)**. Update the phone Pico firmware first. In Xbox Accessories, map its **X1 to LT** and **X2 to RT** and activate that controller profile. Choosing an app output mode does not change the chair Pico's firmware or nudge mappings.
+Use a **Raspberry Pi Pico W or Pico WH with the RP2040 chip**, a micro-USB data cable and an Xbox Adaptive Controller (XAC) with a compatible rear DC supply for its side ports. A new Pico must be programmed before use.
 
-USB mode sends any positive trigger request as a full press. Your existing Aim + fire payload, such as `LT:0.5,RT:0.7`, presses both fully; release and timed-release actions still work. The saved 50% and 70% values are kept for later adjustable hardware. The connected readout shows the resulting 0% or 100% USB output; Practice continues to show requested pressure.
+1. Follow the [phone Pico firmware guide](https://github.com/kortorder/simplecontroller-pico-wifi-bridge) to build the board for your 2.4 GHz Wi-Fi and the XAC’s **left** USB port. Keep your Wi-Fi settings and configured firmware private.
+2. Connect the phone Pico in the **left** port. Find its current IPv4 address using your router’s device list or the discovery helper in the bridge guide. Enter that IPv4 address and **42736** in Android’s **Pico W / Xbox bridge (SCX2)** settings.
+3. For ordinary triggers select **LT and RT output → USB buttons (full press)**. In Xbox Accessories assign **X1 → Left Trigger** and **X2 → Right Trigger** in an editable XAC profile. Save it and select its slot on the controller. Other switches assigned to X1 or X2 follow those mappings too.
+4. Tap **Connect**. Test A, stick movement, both triggers, release and **Release all** in Xbox Accessories. Use the game’s actual bindings for your profile.
+5. For a Permobil Omni2, add a [second Pico W with the chair firmware](https://github.com/kortorder/omni2-pico-xbox-joystick) in the **right** port. With the chair parked, select **Bluetooth → Mouse 2**. The chair project’s Mac editor lets you set unwanted nudge buttons to **Off**.
 
-**Off** preserves the previous USB-only setup. **Adjustable (circuit)** keeps the proportional route for the extra circuit connected to the XAC's LT/RT jacks. Selecting USB does not fall back to older firmware, and selecting Adjustable does not silently become a digital press. Existing settings migrate to Off or Adjustable; new installations start Off. See [USB trigger setup and compatibility](USB_TRIGGER_OUTPUT.md).
+**Share the right stick.** Both boards need the optional [shared-stick firmware](https://github.com/kortorder/simplecontroller-pico-wifi-bridge/blob/main/docs/CHAIR_RIGHT_STICK_RELAY.md) for phone aim and the chair joystick to work through the right port. Phone right-stick movement takes priority. Center the phone stick to hand control back to the chair. This works at the firmware level. Android still connects only to the phone Pico.
 
-## Keeping the Pico connected
+**If an address changes.** Android preview 10 uses the phone Pico’s current IPv4 address. Update it in Connection settings or reserve that address in your router. The iPhone’s automatic Bonjour lookup is separate. To let the two boards find each other after the **chair** address changes, enable discovery on both relay builds using the chair Pico’s Wi-Fi identifier. If A works while the phone camera does nothing, check this second connection and let both sticks return to center before trying again.
 
-After you connect the Pico bridge, you can change pages and profiles, open the
-editor or connection settings, and use Release all without tapping Connect again.
-Each transition clears held buttons, sticks, trigger pressure and macros. Controls
-resume after the bridge confirms a fresh neutral state; lift and touch again to
-start a new action. A temporary Wi-Fi or receiver interruption pauses controls and
-retries automatically.
+**Other hardware.** The ordinary XAC setup cannot plug straight into Sony Access or PS5. Read the [PlayStation section of the FAQ](FAQ.txt) before buying hardware. The phone and chair USB controls and X1/X2 trigger mappings were tested with iPhone and Xbox. Android acceptance checks used an emulator. Physical Android gameplay still needs testing.
 
-Leaving the app stops its output immediately. Returning in **less than five
-minutes** reconnects with neutral controls. After five minutes, use Connect again.
-This also applies when Android closes the app process. **Disconnect** and
-**Practice** cancel automatic reconnection. Saved layouts and positions stay as
-configured. See [connection behavior](BRIDGE_CONNECTION_BEHAVIOR.md).
+## Choose the trigger output
 
-## Game starters in 0.19.0
+- **Off** keeps the basic USB stick and button setup. New installations start here.
+- **USB buttons (full press)** sends every positive LT or RT value as 100%. A saved `LT:0.5,RT:0.7` presses both fully. The connected display reflects full presses and releases. Practice preserves the requested 50% and 70%.
+- **Adjustable (circuit)** needs the extra [analog circuit](https://github.com/kortorder/simplecontroller-pico-wifi-bridge/blob/main/docs/ANALOG_TRIGGER_HARDWARE.md) and matching firmware for proportional input at the XAC trigger jacks.
+- **USB adjustable (Cronus Zen)** uses the separate [XInput firmware](https://github.com/kortorder/simplecontroller-pico-wifi-bridge/blob/main/docs/CRONUS_ZEN.md) and a Cronus Zen. A possible chair route uses the XAC independently with Xbox Controller Assist. The Zen and combined-chair setup still needs physical verification.
 
-Choose Shooter, Racing, Sports or Open World when you first open the app. Tap a category to start using your own copy. Choose **Use standard controller** for the original setup. You can also open **All controls → Profiles → Game starters** at any time. Each selection creates a fresh copy; for example the second Racing layout is saved as Racing 2.
+Changing a setting does not reflash either board. Each option requires matching hardware and firmware. The app preserves your saved values and never silently changes trigger modes. See [USB trigger setup](USB_TRIGGER_OUTPUT.md).
 
-Each starter includes a Menus page for the D-pad and menu buttons. Its named game actions use common Xbox assignments. Controls can be moved and reassigned in Edit. Practice runs on the phone; playing on a console or PC uses the appropriate configured receiver.
+## Keep the connection while changing pages
 
-## New in 0.18.0
+Once the Pico is connected, switching pages and profiles, editing, opening connection settings or choosing **Release all** clears old actions. The app keeps the bridge enabled. Lift and touch again once the bridge confirms all phone controls are released. Temporary interruptions retry automatically.
 
-You can give individual actions independent delays, repeats, and release timing. For example, `LT:0.5,RT:0.7(D100)(R200)` holds LT immediately while RT begins after 100 ms and repeats every 200 ms. In TouchAim, a shrinking contact can leave the Medium stage before you finish lifting. HRD now starts at that stage exit and the remaining delay continues through finger lift.
+Leaving the app stops its output. Returning in **less than five minutes** can reconnect with controls at rest. After five minutes, tap **Connect** again. **Disconnect** and **Practice** cancel automatic reconnection. See [connection behavior](BRIDGE_CONNECTION_BEHAVIOR.md).
 
-Each manual TouchAim stage can have its own sensitivity and entry confirmation. Floating rings offer closer or separate boost zones for aiming and movement, an option to ignore swipes across Finish, and direct-touch fine aiming. See the [timing guide](PAYLOAD_MODIFIERS_AND_STAGE_TUNING.md) and [floating-ring options](FLOATING_RING_OPTIONS_PLAIN_ENGLISH.txt).
+## Use more than one action with a finger
 
-## Find your controls
+- **Bridge menu**, **Camera Follow** and **All controls** are on the play screen. **All controls** includes camera strength, profiles and pages. Camera Follow is available for computer use. The Pico route sends gamepad inputs.
+- **Button Aim** lets you hold a button action and control aim by dragging. For example, `LT:0.5,RT:0.7(D100)(R200)` holds LT immediately while RT starts after 100 ms and repeats every 200 ms.
+- **TouchAim** supports sensitivity and entry confirmation for each manual stage. A delayed release can continue after the contact shrinks past a threshold. Floating rings allow separate movement and aim bands, direct fine aiming and a Finish button that ignores swipes. See [timing and stages](PAYLOAD_MODIFIERS_AND_STAGE_TUNING.md) and [floating rings](FLOATING_RING_OPTIONS_PLAIN_ENGLISH.txt).
+- **Macro Mode** finishes a timed sequence after you lift. Tap **Edit**, hold a button and enable **Macro Mode** under **Behavior**. A command defaults to 200 ms. `X360A(U100),X360A(D500)(U100),X360B(D800)(U100)` taps A, taps A again at 500 ms, then taps B at 800 ms. **D** counts from the initial touch. **U** controls each press length. Extra taps during a run are ignored. **Release all**, interruptions, editing and changing page or profile cancel it. See the [macro guide](MACRO_MODE_AND_PAYLOAD_PORTING.md).
 
-The bridge, camera, and controller tools are now visible on the play screen. **Bridge menu** opens connection options, **Camera Follow** shows its current state, and **All controls** opens the full-height list, including the camera strength, profiles and pages. Practice keeps inputs on the phone. The Pico bridge does not generate Camera Follow movement; the existing Windows connection supports its own camera behavior.
-
-To try the [GTA 6 Prep sample](profiles/GTA-6-Prep.simplecontroller-profile.json), download the file on your phone, use **Import controller profile**, and keep your existing profiles when importing. It includes lower-left sticks, a repeat at full forward and a direct Aim + fire pad. The sample game bindings are provisional. [Profile notes](profiles/GTA-6-Prep-Android.txt)
+The [instructional videos](videos/README.md) demonstrate the iPhone interface. Android includes its own picture guide. The iPhone’s movable menus, live auto-center toggle, Drive + Brake pad, repeat tap selector and aim start boost are specific to that version. Back up profiles with the app you used to make them.
 
 ## Build from source
 
-Open the extracted project in Android Studio or use JDK 21, Android SDK Platform 36 and Build Tools 35.0.0. From the repository root, run:
+Open the extracted project in Android Studio or use JDK 21, Android SDK Platform 36 and Build Tools 35.0.0. Run these commands from the repository root.
 
 ```sh
 bash gradlew testCommunityDebugUnitTest assembleCommunityDebug lintCommunityDebug
 ```
 
-The build produces `app/build/outputs/apk/community/debug/app-community-debug.apk`. Local builds use your own debug signing key. Use the signed APK from the release to update an installation of the community preview.
+The build produces `app/build/outputs/apk/community/debug/app-community-debug.apk`. Local builds use your own debug signing key. Use the [signed APK from the release](https://github.com/kortorder/simplecontroller-android/releases/tag/v0.24.1-preview10) to update an installed community preview.
 
-The Gradle wrapper, original Windows receiver Python sources, tests, and profile tools are included. [Dependency notices](docs/THIRD_PARTY_NOTICES.txt) · [Previous community preview](https://github.com/kortorder/simplecontroller-android/releases/tag/v0.17.2-preview2)
-
-## Pico projects
-
-The [Wi-Fi Pico bridge](https://github.com/kortorder/simplecontroller-pico-wifi-bridge) connects the app to an Xbox Adaptive Controller, with a new Cronus Zen candidate mode. A separate [Omni2 chair joystick bridge](https://github.com/kortorder/omni2-pico-xbox-joystick) turns a chair joystick into the right stick. The existing phone and chair USB stick/button routes, including full-press X1/X2 trigger mappings, have been checked on the owner’s Xbox using iPhone. Cronus Zen and the adjustable trigger circuit still need hardware checks. Android behavioral checks use an emulator; physical Android testing is pending.
-
-## Macro Mode and automatic release
-
-Open Edit, hold a Button to open its settings, and turn on **Macro Mode** under
-Behavior. One tap completes its actions after you lift. Every command defaults to
-a 200 millisecond press. Add `(U100)` to choose a 100 millisecond press for one
-action, or `(D500)` to start it half a second after the initial touch. For example,
-`X360A(U100),X360A(D500)(U100),X360B(D800)(U100)` performs three separate presses.
-
-Macro Mode is an individual button option. Extra taps while it runs are ignored.
-Release all, leaving the app, editing, and changing page/profile cancel its work.
-See `MACRO_MODE_AND_PAYLOAD_PORTING.md` for command timing and compatibility.
+The Gradle wrapper, original Windows receiver Python sources, tests, and profile tools are included. [Dependency notices](docs/THIRD_PARTY_NOTICES.txt) · [Report a problem](https://github.com/kortorder/simplecontroller-android/issues)
