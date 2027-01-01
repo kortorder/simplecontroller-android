@@ -26,7 +26,8 @@ internal class DirectionalCommandStateController(
     fun reconcile(
         desiredPayloads: Map<DirectionalCommandSlot, String>,
         repeatIntervalMilliseconds: Int? = null,
-        stageKeys: Map<DirectionalCommandSlot, String> = emptyMap()
+        stageKeys: Map<DirectionalCommandSlot, String> = emptyMap(),
+        distinguishStages: Boolean = false
     ) {
         if (repeatIntervalMilliseconds != null &&
             (repeatIntervalMilliseconds !in 16..1000 || scheduler == null)) {
@@ -36,7 +37,7 @@ internal class DirectionalCommandStateController(
         }
         val desired = desiredPayloads.mapValues { (slot, payload) ->
             Selection(payload.trim(), repeatIntervalMilliseconds,
-                if (repeatIntervalMilliseconds == null) null else stageKeys[slot])
+                if (repeatIntervalMilliseconds == null && !distinguishStages) null else stageKeys[slot])
         }.filterValues { it.payload.isNotEmpty() }
         val changed = DirectionalCommandSlot.entries.filter {
             activePayloads[it]?.selection != desired[it]

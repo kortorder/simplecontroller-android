@@ -1,0 +1,1189 @@
+{
+  "fileType": "simplecontroller-profile",
+  "transferVersion": 1,
+  "profileName": "One-finger demo",
+  "profile": {
+    "formatVersion": 18,
+    "homePageId": "demo-walk",
+    "swipeMode": "OFF",
+    "safeControlArea": true,
+    "aimStartBoostPercent": 12,
+    "pages": [
+      {
+        "id": "demo-walk",
+        "name": "Walk",
+        "controls": [
+          {
+            "id": "demo-walk-drive",
+            "name": "Drive",
+            "type": "BUTTON",
+            "payload": "",
+            "x": 5,
+            "y": 5,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false,
+            "pageAction": "GO_TO",
+            "pageTargetId": "demo-drive"
+          },
+          {
+            "id": "demo-walk-auto",
+            "name": "Auto",
+            "type": "BUTTON",
+            "payload": "AUTO_CENTER_TOGGLE",
+            "x": 75,
+            "y": 5,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false
+          },
+          {
+            "id": "demo-walk-center",
+            "name": "Center",
+            "type": "RECENTER",
+            "payload": "RECENTER",
+            "x": 145,
+            "y": 5,
+            "w": 60,
+            "h": 60,
+            "circularButton": false,
+            "swipeActivate": false
+          },
+          {
+            "id": "demo-walk-view",
+            "name": "View",
+            "type": "BUTTON",
+            "payload": "X360BACK",
+            "x": 215,
+            "y": 5,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false
+          },
+          {
+            "id": "demo-walk-menu",
+            "name": "Menu",
+            "type": "BUTTON",
+            "payload": "X360START",
+            "x": 285,
+            "y": 5,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false
+          },
+          {
+            "id": "demo-walk-aim-focus",
+            "name": "Aim + Focus",
+            "type": "BUTTON",
+            "payload": "LT:1.0,X360LS,X360RS",
+            "x": 5,
+            "y": 75,
+            "w": 130,
+            "h": 60,
+            "circularButton": false,
+            "swipeActivate": false,
+            "holdToLatchAimEnabled": true,
+            "holdDurationMs": 1000,
+            "buttonAimEnabled": true,
+            "buttonAimOutput": "RIGHT_STICK",
+            "buttonAimStickFullDisplacementPx": 100,
+            "buttonAimStickDeadzonePx": 3,
+            "buttonAimStickProfile": "RADIAL_RESPONSE_CURVE",
+            "buttonAimAutoCenter": true
+          },
+          {
+            "id": "demo-walk-aim-fire",
+            "name": "Aim + Fire",
+            "type": "BUTTON",
+            "payload": "LT:1.0,RT:1.0",
+            "x": 145,
+            "y": 75,
+            "w": 130,
+            "h": 60,
+            "circularButton": false,
+            "swipeActivate": false,
+            "buttonAimEnabled": true,
+            "buttonAimOutput": "RIGHT_STICK",
+            "buttonAimStickFullDisplacementPx": 100,
+            "buttonAimStickDeadzonePx": 3,
+            "buttonAimStickProfile": "RADIAL_RESPONSE_CURVE",
+            "buttonAimAutoCenter": true
+          },
+          {
+            "id": "demo-walk-d-pad",
+            "name": "D-pad",
+            "type": "BUTTON",
+            "payload": "",
+            "x": 285,
+            "y": 75,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false,
+            "buttonAimEnabled": true,
+            "buttonAimOutput": "DPAD",
+            "buttonAimDpadMode": "FOUR_WAY",
+            "buttonAimDpadOrigin": "INITIAL_TOUCH",
+            "buttonAimDpadActivationDistancePx": 16
+          },
+          {
+            "id": "demo-walk-a",
+            "name": "A",
+            "type": "BUTTON",
+            "payload": "X360A",
+            "x": 5,
+            "y": 145,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false,
+            "holdToggle": true,
+            "holdDurationMs": 1000,
+            "holdFiresImmediately": true,
+            "tripleTapRepeatEnabled": true,
+            "autoTapIntervalMs": 120
+          },
+          {
+            "id": "demo-walk-b",
+            "name": "B",
+            "type": "BUTTON",
+            "payload": "X360B",
+            "x": 75,
+            "y": 145,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false,
+            "holdToggle": true,
+            "holdDurationMs": 1000,
+            "holdFiresImmediately": true,
+            "tripleTapRepeatEnabled": true,
+            "autoTapIntervalMs": 120
+          },
+          {
+            "id": "demo-walk-x",
+            "name": "X",
+            "type": "BUTTON",
+            "payload": "X360X",
+            "x": 145,
+            "y": 145,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false,
+            "holdToggle": true,
+            "holdDurationMs": 1000,
+            "holdFiresImmediately": true,
+            "tripleTapRepeatEnabled": true,
+            "autoTapIntervalMs": 120
+          },
+          {
+            "id": "demo-walk-y",
+            "name": "Y",
+            "type": "BUTTON",
+            "payload": "X360Y",
+            "x": 215,
+            "y": 145,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false,
+            "holdToggle": true,
+            "holdDurationMs": 1000,
+            "holdFiresImmediately": true,
+            "tripleTapRepeatEnabled": true,
+            "autoTapIntervalMs": 120
+          },
+          {
+            "id": "demo-walk-stop",
+            "name": "Stop",
+            "type": "BUTTON",
+            "payload": "RELEASE_ALL",
+            "x": 285,
+            "y": 145,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false
+          },
+          {
+            "id": "demo-walk-lt",
+            "name": "LT",
+            "type": "BUTTON",
+            "payload": "LT:1.0",
+            "x": 5,
+            "y": 215,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false
+          },
+          {
+            "id": "demo-walk-rt",
+            "name": "RT",
+            "type": "BUTTON",
+            "payload": "RT:1.0",
+            "x": 75,
+            "y": 215,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false
+          },
+          {
+            "id": "demo-walk-lb",
+            "name": "LB",
+            "type": "BUTTON",
+            "payload": "X360LB",
+            "x": 145,
+            "y": 215,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false
+          },
+          {
+            "id": "demo-walk-rb",
+            "name": "RB",
+            "type": "BUTTON",
+            "payload": "X360RB",
+            "x": 215,
+            "y": 215,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false,
+            "tapToHoldEnabled": true
+          },
+          {
+            "id": "demo-walk-focus",
+            "name": "Focus",
+            "type": "BUTTON",
+            "payload": "X360LS,X360RS",
+            "x": 285,
+            "y": 215,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false,
+            "tapToHoldEnabled": true
+          },
+          {
+            "id": "demo-walk-move",
+            "name": "Move",
+            "type": "STICK",
+            "payload": "STICK_L",
+            "x": 5,
+            "y": 285,
+            "w": 130,
+            "h": 130,
+            "circularButton": false,
+            "swipeActivate": false
+          },
+          {
+            "id": "demo-walk-look",
+            "name": "Look",
+            "type": "STICK",
+            "payload": "STICK_R",
+            "x": 145,
+            "y": 285,
+            "w": 130,
+            "h": 130,
+            "circularButton": false,
+            "swipeActivate": false
+          },
+          {
+            "id": "demo-walk-ls",
+            "name": "LS",
+            "type": "BUTTON",
+            "payload": "X360LS",
+            "x": 285,
+            "y": 285,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false
+          },
+          {
+            "id": "demo-walk-rs",
+            "name": "RS",
+            "type": "BUTTON",
+            "payload": "X360RS",
+            "x": 285,
+            "y": 355,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false
+          }
+        ],
+        "portraitGeometry": {
+          "canvasWidth": 350,
+          "canvasHeight": 420,
+          "controls": {
+            "demo-walk-drive": {
+              "x": 5,
+              "y": 5,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-auto": {
+              "x": 75,
+              "y": 5,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-center": {
+              "x": 145,
+              "y": 5,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-view": {
+              "x": 215,
+              "y": 5,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-menu": {
+              "x": 285,
+              "y": 5,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-aim-focus": {
+              "x": 5,
+              "y": 75,
+              "w": 130,
+              "h": 60
+            },
+            "demo-walk-aim-fire": {
+              "x": 145,
+              "y": 75,
+              "w": 130,
+              "h": 60
+            },
+            "demo-walk-d-pad": {
+              "x": 285,
+              "y": 75,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-a": {
+              "x": 5,
+              "y": 145,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-b": {
+              "x": 75,
+              "y": 145,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-x": {
+              "x": 145,
+              "y": 145,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-y": {
+              "x": 215,
+              "y": 145,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-stop": {
+              "x": 285,
+              "y": 145,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-lt": {
+              "x": 5,
+              "y": 215,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-rt": {
+              "x": 75,
+              "y": 215,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-lb": {
+              "x": 145,
+              "y": 215,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-rb": {
+              "x": 215,
+              "y": 215,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-focus": {
+              "x": 285,
+              "y": 215,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-move": {
+              "x": 5,
+              "y": 285,
+              "w": 130,
+              "h": 130
+            },
+            "demo-walk-look": {
+              "x": 145,
+              "y": 285,
+              "w": 130,
+              "h": 130
+            },
+            "demo-walk-ls": {
+              "x": 285,
+              "y": 285,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-rs": {
+              "x": 285,
+              "y": 355,
+              "w": 60,
+              "h": 60
+            }
+          }
+        },
+        "landscapeGeometry": {
+          "canvasWidth": 560,
+          "canvasHeight": 280,
+          "controls": {
+            "demo-walk-drive": {
+              "x": 425,
+              "y": 5,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-auto": {
+              "x": 145,
+              "y": 215,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-center": {
+              "x": 215,
+              "y": 215,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-view": {
+              "x": 285,
+              "y": 215,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-menu": {
+              "x": 355,
+              "y": 215,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-aim-focus": {
+              "x": 145,
+              "y": 5,
+              "w": 130,
+              "h": 60
+            },
+            "demo-walk-aim-fire": {
+              "x": 285,
+              "y": 5,
+              "w": 130,
+              "h": 60
+            },
+            "demo-walk-d-pad": {
+              "x": 425,
+              "y": 145,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-a": {
+              "x": 145,
+              "y": 75,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-b": {
+              "x": 215,
+              "y": 75,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-x": {
+              "x": 285,
+              "y": 75,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-y": {
+              "x": 355,
+              "y": 75,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-stop": {
+              "x": 495,
+              "y": 5,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-lt": {
+              "x": 425,
+              "y": 75,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-rt": {
+              "x": 495,
+              "y": 75,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-lb": {
+              "x": 145,
+              "y": 145,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-rb": {
+              "x": 215,
+              "y": 145,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-focus": {
+              "x": 495,
+              "y": 145,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-move": {
+              "x": 5,
+              "y": 145,
+              "w": 130,
+              "h": 130
+            },
+            "demo-walk-look": {
+              "x": 5,
+              "y": 5,
+              "w": 130,
+              "h": 130
+            },
+            "demo-walk-ls": {
+              "x": 285,
+              "y": 145,
+              "w": 60,
+              "h": 60
+            },
+            "demo-walk-rs": {
+              "x": 355,
+              "y": 145,
+              "w": 60,
+              "h": 60
+            }
+          }
+        }
+      },
+      {
+        "id": "demo-drive",
+        "name": "Drive",
+        "controls": [
+          {
+            "id": "demo-drive-walk",
+            "name": "Walk",
+            "type": "BUTTON",
+            "payload": "",
+            "x": 5,
+            "y": 5,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false,
+            "pageAction": "GO_TO",
+            "pageTargetId": "demo-walk"
+          },
+          {
+            "id": "demo-drive-auto",
+            "name": "Auto",
+            "type": "BUTTON",
+            "payload": "AUTO_CENTER_TOGGLE",
+            "x": 75,
+            "y": 5,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false
+          },
+          {
+            "id": "demo-drive-center",
+            "name": "Center",
+            "type": "RECENTER",
+            "payload": "RECENTER",
+            "x": 145,
+            "y": 5,
+            "w": 60,
+            "h": 60,
+            "circularButton": false,
+            "swipeActivate": false
+          },
+          {
+            "id": "demo-drive-view",
+            "name": "View",
+            "type": "BUTTON",
+            "payload": "X360BACK",
+            "x": 215,
+            "y": 5,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false
+          },
+          {
+            "id": "demo-drive-menu",
+            "name": "Menu",
+            "type": "BUTTON",
+            "payload": "X360START",
+            "x": 285,
+            "y": 5,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false
+          },
+          {
+            "id": "demo-drive-drive-brake",
+            "name": "Drive + Brake",
+            "type": "BUTTON",
+            "payload": "RT:1.0",
+            "x": 5,
+            "y": 75,
+            "w": 130,
+            "h": 60,
+            "circularButton": false,
+            "swipeActivate": false,
+            "buttonAimEnabled": true,
+            "buttonAimOutput": "LEFT_STICK",
+            "buttonAimStickFullDisplacementPx": 88,
+            "buttonAimStickDeadzonePx": 10,
+            "buttonAimStickInputMapping": "DRIVE_AND_BRAKE",
+            "buttonAimNitroPayload": "X360LS"
+          },
+          {
+            "id": "demo-drive-steer",
+            "name": "Steer",
+            "type": "BUTTON",
+            "payload": "",
+            "x": 145,
+            "y": 75,
+            "w": 130,
+            "h": 60,
+            "circularButton": false,
+            "swipeActivate": false,
+            "buttonAimEnabled": true,
+            "buttonAimOutput": "LEFT_STICK",
+            "buttonAimStickFullDisplacementPx": 88,
+            "buttonAimStickDeadzonePx": 10,
+            "buttonAimStickInputMapping": "VERTICAL_TO_HORIZONTAL"
+          },
+          {
+            "id": "demo-drive-d-pad",
+            "name": "D-pad",
+            "type": "BUTTON",
+            "payload": "",
+            "x": 285,
+            "y": 75,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false,
+            "buttonAimEnabled": true,
+            "buttonAimOutput": "DPAD",
+            "buttonAimDpadMode": "FOUR_WAY",
+            "buttonAimDpadOrigin": "INITIAL_TOUCH",
+            "buttonAimDpadActivationDistancePx": 16
+          },
+          {
+            "id": "demo-drive-a",
+            "name": "A",
+            "type": "BUTTON",
+            "payload": "X360A",
+            "x": 5,
+            "y": 145,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false,
+            "holdToggle": true,
+            "holdDurationMs": 1000,
+            "holdFiresImmediately": true,
+            "tripleTapRepeatEnabled": true,
+            "autoTapIntervalMs": 120
+          },
+          {
+            "id": "demo-drive-b",
+            "name": "B",
+            "type": "BUTTON",
+            "payload": "X360B",
+            "x": 75,
+            "y": 145,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false,
+            "holdToggle": true,
+            "holdDurationMs": 1000,
+            "holdFiresImmediately": true,
+            "tripleTapRepeatEnabled": true,
+            "autoTapIntervalMs": 120
+          },
+          {
+            "id": "demo-drive-x",
+            "name": "X",
+            "type": "BUTTON",
+            "payload": "X360X",
+            "x": 145,
+            "y": 145,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false,
+            "holdToggle": true,
+            "holdDurationMs": 1000,
+            "holdFiresImmediately": true,
+            "tripleTapRepeatEnabled": true,
+            "autoTapIntervalMs": 120
+          },
+          {
+            "id": "demo-drive-y",
+            "name": "Y",
+            "type": "BUTTON",
+            "payload": "X360Y",
+            "x": 215,
+            "y": 145,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false,
+            "holdToggle": true,
+            "holdDurationMs": 1000,
+            "holdFiresImmediately": true,
+            "tripleTapRepeatEnabled": true,
+            "autoTapIntervalMs": 120
+          },
+          {
+            "id": "demo-drive-stop",
+            "name": "Stop",
+            "type": "BUTTON",
+            "payload": "RELEASE_ALL",
+            "x": 285,
+            "y": 145,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false
+          },
+          {
+            "id": "demo-drive-lt",
+            "name": "LT",
+            "type": "BUTTON",
+            "payload": "LT:1.0",
+            "x": 5,
+            "y": 215,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false
+          },
+          {
+            "id": "demo-drive-rt",
+            "name": "RT",
+            "type": "BUTTON",
+            "payload": "RT:1.0",
+            "x": 75,
+            "y": 215,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false
+          },
+          {
+            "id": "demo-drive-lb",
+            "name": "LB",
+            "type": "BUTTON",
+            "payload": "X360LB",
+            "x": 145,
+            "y": 215,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false
+          },
+          {
+            "id": "demo-drive-rb",
+            "name": "RB",
+            "type": "BUTTON",
+            "payload": "X360RB",
+            "x": 215,
+            "y": 215,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false,
+            "tapToHoldEnabled": true
+          },
+          {
+            "id": "demo-drive-focus",
+            "name": "Focus",
+            "type": "BUTTON",
+            "payload": "X360LS,X360RS",
+            "x": 285,
+            "y": 215,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false,
+            "tapToHoldEnabled": true
+          },
+          {
+            "id": "demo-drive-move",
+            "name": "Move",
+            "type": "STICK",
+            "payload": "STICK_L",
+            "x": 5,
+            "y": 285,
+            "w": 130,
+            "h": 130,
+            "circularButton": false,
+            "swipeActivate": false
+          },
+          {
+            "id": "demo-drive-look",
+            "name": "Look",
+            "type": "STICK",
+            "payload": "STICK_R",
+            "x": 145,
+            "y": 285,
+            "w": 130,
+            "h": 130,
+            "circularButton": false,
+            "swipeActivate": false
+          },
+          {
+            "id": "demo-drive-ls",
+            "name": "LS",
+            "type": "BUTTON",
+            "payload": "X360LS",
+            "x": 285,
+            "y": 285,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false
+          },
+          {
+            "id": "demo-drive-rs",
+            "name": "RS",
+            "type": "BUTTON",
+            "payload": "X360RS",
+            "x": 285,
+            "y": 355,
+            "w": 60,
+            "h": 60,
+            "circularButton": true,
+            "swipeActivate": false
+          }
+        ],
+        "portraitGeometry": {
+          "canvasWidth": 350,
+          "canvasHeight": 420,
+          "controls": {
+            "demo-drive-walk": {
+              "x": 5,
+              "y": 5,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-auto": {
+              "x": 75,
+              "y": 5,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-center": {
+              "x": 145,
+              "y": 5,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-view": {
+              "x": 215,
+              "y": 5,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-menu": {
+              "x": 285,
+              "y": 5,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-drive-brake": {
+              "x": 5,
+              "y": 75,
+              "w": 130,
+              "h": 60
+            },
+            "demo-drive-steer": {
+              "x": 145,
+              "y": 75,
+              "w": 130,
+              "h": 60
+            },
+            "demo-drive-d-pad": {
+              "x": 285,
+              "y": 75,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-a": {
+              "x": 5,
+              "y": 145,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-b": {
+              "x": 75,
+              "y": 145,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-x": {
+              "x": 145,
+              "y": 145,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-y": {
+              "x": 215,
+              "y": 145,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-stop": {
+              "x": 285,
+              "y": 145,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-lt": {
+              "x": 5,
+              "y": 215,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-rt": {
+              "x": 75,
+              "y": 215,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-lb": {
+              "x": 145,
+              "y": 215,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-rb": {
+              "x": 215,
+              "y": 215,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-focus": {
+              "x": 285,
+              "y": 215,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-move": {
+              "x": 5,
+              "y": 285,
+              "w": 130,
+              "h": 130
+            },
+            "demo-drive-look": {
+              "x": 145,
+              "y": 285,
+              "w": 130,
+              "h": 130
+            },
+            "demo-drive-ls": {
+              "x": 285,
+              "y": 285,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-rs": {
+              "x": 285,
+              "y": 355,
+              "w": 60,
+              "h": 60
+            }
+          }
+        },
+        "landscapeGeometry": {
+          "canvasWidth": 560,
+          "canvasHeight": 280,
+          "controls": {
+            "demo-drive-walk": {
+              "x": 425,
+              "y": 5,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-auto": {
+              "x": 145,
+              "y": 215,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-center": {
+              "x": 215,
+              "y": 215,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-view": {
+              "x": 285,
+              "y": 215,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-menu": {
+              "x": 355,
+              "y": 215,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-drive-brake": {
+              "x": 145,
+              "y": 5,
+              "w": 130,
+              "h": 60
+            },
+            "demo-drive-steer": {
+              "x": 285,
+              "y": 5,
+              "w": 130,
+              "h": 60
+            },
+            "demo-drive-d-pad": {
+              "x": 425,
+              "y": 145,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-a": {
+              "x": 145,
+              "y": 75,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-b": {
+              "x": 215,
+              "y": 75,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-x": {
+              "x": 285,
+              "y": 75,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-y": {
+              "x": 355,
+              "y": 75,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-stop": {
+              "x": 495,
+              "y": 5,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-lt": {
+              "x": 425,
+              "y": 75,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-rt": {
+              "x": 495,
+              "y": 75,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-lb": {
+              "x": 145,
+              "y": 145,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-rb": {
+              "x": 215,
+              "y": 145,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-focus": {
+              "x": 495,
+              "y": 145,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-move": {
+              "x": 5,
+              "y": 145,
+              "w": 130,
+              "h": 130
+            },
+            "demo-drive-look": {
+              "x": 5,
+              "y": 5,
+              "w": 130,
+              "h": 130
+            },
+            "demo-drive-ls": {
+              "x": 285,
+              "y": 145,
+              "w": 60,
+              "h": 60
+            },
+            "demo-drive-rs": {
+              "x": 355,
+              "y": 145,
+              "w": 60,
+              "h": 60
+            }
+          }
+        }
+      }
+    ]
+  }
+}

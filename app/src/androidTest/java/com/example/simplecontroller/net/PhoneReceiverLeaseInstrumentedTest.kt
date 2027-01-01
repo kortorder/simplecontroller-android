@@ -1,6 +1,11 @@
 package com.example.simplecontroller.net
 
 import android.os.SystemClock
+import android.content.Context
+import android.widget.Button
+import android.widget.SeekBar
+import androidx.test.core.app.ActivityScenario
+import com.example.simplecontroller.MainActivity
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.net.DatagramPacket
@@ -80,6 +85,78 @@ class PhoneReceiverLeaseInstrumentedTest {
         try { waitFor("PC inputs never became ready") { UdpClient.floatingSupported && !UdpClient.activationPending } }
         catch (error: AssertionError) { throw AssertionError("${error.message}; status=${NetworkClient.connectionStatus.value}; error=${NetworkClient.lastErrorMessage.value}; packets=${peer.received.takeLast(15)}", error) }
     }
+    @Test fun computerCameraToolbarAndToolsSendUpdatesAndRestoreStrengthWithoutChangingProfiles() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val prefs = instrumentation.targetContext.getSharedPreferences("network", Context.MODE_PRIVATE)
+        val strengthKey = "camera_follow_strength_percent"
+        val before = prefs.getString("outputMode", null)
+        val strength = prefs.all[strengthKey] as? Float
+        prefs.edit().putString("outputMode", "PRACTICE").putFloat(strengthKey, 112f).commit()
+        try {
+            Peer().use { peer -> ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                connect(peer)
+                instrumentation.waitForIdleSync()
+                val token = Any()
+                lateinit var button: Button
+                lateinit var panel: Button
+                lateinit var slider: SeekBar
+                lateinit var dialog: android.app.Dialog
+                fun state(value: String) = peer.received.any {
+                    it.startsWith("PHONE_STATE_V1:") && it.endsWith(PhoneOutputProtocol.field("CAMERA_FOLLOW:" + value))
+                }
+                scenario.onActivity { activity ->
+                    button = activity.javaClass.getDeclaredField("btnCamera").apply { isAccessible = true }.get(activity) as Button
+                    assertTrue(button.isEnabled)
+                    button.performClick()
+                    activity.javaClass.getDeclaredMethod("showAllControls").apply { isAccessible = true }.invoke(activity)
+                    val tools = activity.javaClass.getDeclaredField("toolsDialog").apply { isAccessible = true }.get(activity)!!
+                    dialog = tools.javaClass.getDeclaredField("dialog").apply { isAccessible = true }.get(tools) as android.app.Dialog
+                    panel = tools.javaClass.getDeclaredField("camera").apply { isAccessible = true }.get(tools) as Button
+                    slider = tools.javaClass.getDeclaredField("strength").apply { isAccessible = true }.get(tools) as SeekBar
+                    assertTrue(panel.isEnabled && slider.isEnabled)
+                    assertEquals(112, slider.progress)
+                }
+                waitFor("Missing desktop camera enable") { state("1") }
+                peer.received.clear()
+                main {
+                    assertTrue(button.text.endsWith("On"))
+                    assertTrue(panel.text.endsWith("On"))
+                    UdpClient.setCameraFollowStrength(135f)
+                    UdpClient.setManualRightStickActive(token, true)
+                }
+                waitFor("Missing suppression and strength") { state("0") && peer.received.any {
+                    it.startsWith("CAMERA_FOLLOW_STRENGTH:") && it.endsWith(":135.00")
+                } }
+                peer.received.clear()
+                main {
+                    assertTrue(panel.text.endsWith("Paused"))
+                    assertEquals(135, slider.progress)
+                    assertEquals(135f, prefs.getFloat(strengthKey, -1f))
+                    UdpClient.setMouseCameraSuppression(token, true)
+                    UdpClient.setManualRightStickActive(token, false)
+                    assertTrue(UdpClient.localCameraSettings().mouseSuppressed)
+                    UdpClient.setMouseCameraSuppression(token, false)
+                }
+                waitFor("Missing camera resume") { state("1") }
+                peer.received.clear()
+                main { panel.performClick() }
+                waitFor("Missing desktop camera disable") { state("0") }
+                main {
+                    assertTrue(button.text.endsWith("Off"))
+                    dialog.dismiss()
+                    NetworkClient.setOutputMode(NetworkClient.OutputMode.SCX2)
+                    assertFalse(UdpClient.toggleCameraFollow())
+                    assertFalse(UdpClient.localCameraSettings().enabled)
+                }
+            } }
+        } finally {
+            val reset = prefs.edit().putString("outputMode", before)
+            if (strength == null) reset.remove(strengthKey) else reset.putFloat(strengthKey, strength)
+            reset.commit()
+            main { UdpClient.initializeCameraFollowPreferences(prefs) }
+        }
+    }
+
     @Test fun leaseRenewsSurvivesReleaseAllAndLostAckClosesInput() = Peer().use { peer ->
         connect(peer)
         assertTrue(peer.count("PHONE_LEASE_V1:") >= 1)

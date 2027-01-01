@@ -66,6 +66,101 @@ class PracticeControlInstrumentedTest {
         try { view.onTouchEvent(event) } finally { event.recycle() }
     }
 
+    private fun steeringButton(combined: Boolean, reversed: Boolean = false) = control("RT:1.0") {
+        buttonAimEnabled = true
+        buttonAimOutput = com.example.simplecontroller.model.ButtonAimOutput.LEFT_STICK
+        buttonAimStickInputMapping = if (combined)
+            com.example.simplecontroller.model.ButtonAimStickInputMapping.DRIVE_AND_BRAKE
+        else com.example.simplecontroller.model.ButtonAimStickInputMapping.VERTICAL_TO_HORIZONTAL
+        buttonAimInvertX = reversed
+        if (combined) buttonAimNitroPayload = "X360LS"
+        buttonAimStickFullDisplacementPx = 50f
+        buttonAimStickDeadzonePx = 0f
+    }
+
+    @Test fun combinedDrive_dragSwitchesPedalsAtFullPowerAndLiftingReleases() = main {
+        GlobalSettings.globalHold = true
+        GlobalSettings.globalTurbo = true
+        val pad = steeringButton(true)
+        touch(pad, MotionEvent.ACTION_DOWN)
+        assertEquals(65535, output().gamepad.rightTrigger)
+        touch(pad, MotionEvent.ACTION_MOVE, 150f, 104f)
+        assertEquals(32767, output().gamepad.leftX)
+        assertEquals(0, output().gamepad.leftY)
+        touch(pad, MotionEvent.ACTION_MOVE, 100f, 50f)
+        assertEquals(65535, output().gamepad.leftTrigger)
+        assertEquals(0, output().gamepad.rightTrigger)
+        assertEquals(32767, output().gamepad.leftX)
+        touch(pad, MotionEvent.ACTION_MOVE, 100f, 150f)
+        assertEquals(-32767, output().gamepad.leftX)
+        touch(pad, MotionEvent.ACTION_MOVE)
+        assertEquals(65535, output().gamepad.leftTrigger)
+        touch(pad, MotionEvent.ACTION_MOVE, 50f, 100f)
+        assertEquals(65535, output().gamepad.rightTrigger)
+        assertEquals(0, output().gamepad.leftTrigger)
+        touch(pad, MotionEvent.ACTION_UP)
+        assertEquals(Scx2Output.NEUTRAL, output().gamepad)
+    }
+
+    @Test fun driveDoubleTap_releasesOnlyTheNitroButtonWhileSteering() {
+        lateinit var pad: ControlView
+        main {
+            pad = steeringButton(true)
+            touch(pad, MotionEvent.ACTION_DOWN)
+            touch(pad, MotionEvent.ACTION_UP)
+            touch(pad, MotionEvent.ACTION_DOWN)
+            touch(pad, MotionEvent.ACTION_MOVE, 100f, 150f)
+            assertEquals(256, output().gamepad.buttons)
+        }
+        SystemClock.sleep(325)
+        main {
+            assertEquals(0, output().gamepad.buttons)
+            assertEquals(65535, output().gamepad.leftTrigger)
+            assertEquals(-32767, output().gamepad.leftX)
+            touch(pad, MotionEvent.ACTION_CANCEL)
+            assertEquals(Scx2Output.NEUTRAL, output().gamepad)
+        }
+    }
+
+    @Test fun verticalSteering_ignoresHorizontalDriftAndReversesOnRequest() = main {
+        for (reverse in listOf(false, true)) {
+            val pad = steeringButton(false, reverse)
+            touch(pad, MotionEvent.ACTION_DOWN)
+            touch(pad, MotionEvent.ACTION_MOVE, 190f, 100f)
+            assertEquals(0, output().gamepad.leftX)
+            assertEquals(0, output().gamepad.leftY)
+            touch(pad, MotionEvent.ACTION_MOVE, 190f, 50f)
+            assertEquals(if (reverse) 32767 else -32767, output().gamepad.leftX)
+            assertEquals(0, output().gamepad.leftY)
+            touch(pad, MotionEvent.ACTION_UP)
+            assertEquals(Scx2Output.NEUTRAL, output().gamepad)
+        }
+    }
+
+    @Test fun smallMotionBoost_isImmediateAndOnlyAppliedDuringAim() = main {
+        val previous = GlobalSettings.aimStartBoostPercent
+        try {
+            GlobalSettings.aimStartBoostPercent = 12
+            for (action in listOf("LT:1.0", "X360RB")) {
+                val aim = control(action) {
+                    buttonAimEnabled = true
+                    buttonAimOutput = com.example.simplecontroller.model.ButtonAimOutput.RIGHT_STICK
+                    buttonAimStickFullDisplacementPx = 100f
+                    buttonAimStickDeadzonePx = 0f
+                }
+                touch(aim, MotionEvent.ACTION_DOWN)
+                assertEquals(0, output().gamepad.rightX)
+                touch(aim, MotionEvent.ACTION_MOVE, 103f, 100f)
+                if (action.startsWith("LT")) assertTrue(output().gamepad.rightX > 2000)
+                else assertTrue(output().gamepad.rightX in 950..1010)
+                touch(aim, MotionEvent.ACTION_MOVE, 150f, 100f)
+                assertTrue(output().gamepad.rightX in 16382..16385)
+                touch(aim, MotionEvent.ACTION_UP)
+                assertEquals(Scx2Output.NEUTRAL, output().gamepad)
+            }
+        } finally { GlobalSettings.aimStartBoostPercent = previous }
+    }
+
     @Test fun macroTap_finishesAfterLiftAndIgnoresGlobalHoldAndTurbo() {
         lateinit var button: ControlView
         main {

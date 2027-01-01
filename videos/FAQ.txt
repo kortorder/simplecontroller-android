@@ -1,6 +1,6 @@
 SIMPLE CONTROLLER | BEGINNER AND CONNECTION FAQ
-December 31, 2026
-iPhone source 1.0.18 (57) and Android community preview 0.24.1-preview10 (32)
+January 1, 2027
+iPhone source 1.0.18 (57) and Android community preview 0.25.0-preview11 (build 33)
 
 GET STARTED
 
@@ -9,12 +9,36 @@ Try moving a stick to run and jump, aiming while firing, or accelerating while
 steering. Start in Practice. You can change layouts and test controls on your
 phone before connecting anything.
 
+How do I update the Android community app?
+Open the APK linked below on Android 7 or newer. Follow the install prompts.
+Install over the signed community version to keep your saved layouts. The
+original Android app has a different identity. Back up personal profiles
+before installing a different app or moving phones.
+
 Where do I find a controller?
-Open Profiles → Game starters. Choose Shooter, Racing, Sports or Open World
-to make an editable copy. Each starter has a Menus page. Games use different
-button assignments, so check the game's own controller settings. Open Support
-from Bridge or All controls to replay the picture guide and see the PC and
-Console tabs.
+Open All controls → Profiles → Game starters. Each choice makes an editable
+copy. Shooter, Racing, Sports and Open World have a Menus page for navigation.
+Palworld has Play and Pals pages with All keys for the other buttons.
+One-finger demo includes the D-pad and menu controls on both Walk and Drive.
+Select Practice on this phone in Bridge menu to try a layout offline. Use
+Support in Bridge menu or All controls to replay the picture guide.
+
+How do I reach the menus?
+New Android installations start with compact menus. On an existing install
+choose All controls → Use compact movable menus. To switch back, choose
+All controls → Use classic menus.
+• The top menu stays fixed while open. Tap − on either menu to shrink it.
+  Drag a circle to move it. Tap ☰ for the top menu or ✎ for the bottom.
+  Hold ✎ to release phone inputs while the bottom menu is minimized.
+• Drag the dotted bottom handle to move that menu or tap it to reset the
+  position. Tap ↕ for a column or ↔ for a row. Portrait and landscape
+  remember separate positions.
+• Move or fold a menu to use the space near a screen edge or corner.
+• Use Page to switch pages. Tap Edit, then drag controls or hold one to
+  change its settings. Use Add to make a control and Save to keep the layout.
+• Camera Follow is available in Practice and when connected to a Windows
+  or Mac receiver. Change the strength in All controls. The Pico uses gamepad
+  controls and leaves Camera Follow unavailable.
 
 Which connection do I need?
 • Practice runs entirely on the phone.
@@ -36,11 +60,11 @@ https://github.com/kortorder/simplecontroller-ios
 Android installation instructions
 https://github.com/kortorder/simplecontroller-android
 
-Signed Android APK for Android 7 or newer
-https://github.com/kortorder/simplecontroller-android/releases/download/v0.24.1-preview10/SimpleController-Android-0.24.1-preview10.apk
+Signed Android prerelease APK for Android 7 or newer
+https://github.com/kortorder/simplecontroller-android/releases/download/v0.25.0-preview11/SimpleController-Android-0.25.0-preview11.apk
 
 Free receiver for Windows and Mac
-https://github.com/kortorder/simplecontroller-ios/raw/refs/heads/main/PC-Receiver.zip
+https://github.com/kortorder/simplecontroller-android/raw/refs/heads/main/PC-Receiver.zip
 
 Phone Pico W firmware and setup
 https://github.com/kortorder/simplecontroller-pico-wifi-bridge
@@ -49,17 +73,17 @@ Permobil Omni2 joystick firmware and setup
 https://github.com/kortorder/omni2-pico-xbox-joystick
 
 Beginner video, 3 minutes 30 seconds
-https://github.com/kortorder/simplecontroller-ios/raw/refs/heads/main/videos/Simple-Controller-Beginner-Guide.mp4
+https://github.com/kortorder/simplecontroller-android/raw/refs/heads/main/videos/Simple-Controller-Beginner-Guide.mp4
 
 30-second overview
-https://github.com/kortorder/simplecontroller-ios/raw/refs/heads/main/videos/Simple-Controller-App-Store-Preview.mp4
+https://github.com/kortorder/simplecontroller-android/raw/refs/heads/main/videos/Simple-Controller-App-Store-Preview.mp4
 
 WHICH ADDRESS DO I ENTER?
 
 • Computer. Start the receiver on your gaming computer. Type the IPv4 address
   and port shown in its window. The default port is 42734.
-• Xbox. Use the PHONE Pico on port 42736. On iPhone, a compatible Pico can
-  also be found by its Wi-Fi ID. Follow the discovery steps below.
+• Xbox. Use the PHONE Pico on port 42736. Android and iPhone can find a
+  compatible board by its Wi-Fi ID. Follow the discovery steps below.
 • Two Picos. The app still connects only to the phone Pico. The chair Pico's
   port 42737 is for the separate link between boards.
 
@@ -78,7 +102,7 @@ PC-Receiver.zip using the link above and extract the entire folder. Read the
 included README.md. Both apps work with this package.
 
 Full receiver guide and driver links
-https://github.com/kortorder/simplecontroller-ios/blob/main/receiver/README.md
+https://github.com/kortorder/simplecontroller-android/blob/main/receiver/README.md
 
 How do I use Windows?
 1. Use a 64-bit Intel or AMD Windows computer with 64-bit Python 3.10 or later.
@@ -156,14 +180,14 @@ How do I set up the Xbox?
    before connecting a supply. A plug that fits can still be unsuitable.
 3. Prepare the phone Pico for the LEFT side USB port and your 2.4 GHz WPA2
    home Wi-Fi. Use the XAC USB build for ordinary buttons and full triggers.
-   If you want iPhone address discovery, include --app-discovery when building
+   For automatic address lookup, include --app-discovery when building
    phone firmware 0.25.1. A helper can also prepare the optional chair link.
 4. With the Pico disconnected from the XAC, hold BOOTSEL while plugging it
    into the computer. Release when RPI-RP2 appears. Copy the correct private
    pico_w UF2 to that drive. After restart, follow the board guide to check
    input and release on the computer. Connect normally for everyday use.
 5. Plug the phone Pico into the XAC's LEFT USB port. In the app select SCX2
-   and port 42736. Use automatic discovery on a compatible iPhone setup or
+   and port 42736. Use automatic discovery with compatible firmware or
    enter the phone Pico's IPv4 address. The next section explains both.
 6. In LT and RT output, choose USB buttons (full press). In Xbox Accessories →
    Adaptive Controller → Configure, choose an editable profile. Map X1 to
@@ -183,34 +207,37 @@ keyboard and mouse are unavailable through ordinary XAC USB firmware.
 
 WHY DID THE PICO STOP CONNECTING?
 
-Can my iPhone find the Pico after the router changes its address?
-Yes, with iPhone app 1.0.18 and phone Pico firmware 0.25.1 built with
---app-discovery. The bridge announces itself using Bonjour on your local Wi-Fi.
+Can Android find the Pico again if the router changes its address?
+Yes. Android preview 11 and iPhone app 1.0.18 can find a phone Pico running
+firmware 0.25.1 built with --app-discovery. Use your trusted home Wi-Fi.
 
-1. Look in the router's device list for the PHONE Pico's Wi-Fi MAC address.
-   This is the board in the LEFT USB port. The address contains 12 hexadecimal
-   characters. You can also use the 12 characters after SCX2- in that board's
-   Bonjour service name. The bridge guide explains how to find it on a Mac.
-2. Open Bridge → Bridge settings. Choose SCX2, enter 42736 for the port and
-   turn on Find my Pico automatically.
-3. Enter the identifier in Phone Pico Wi-Fi ID. The app accepts 12 characters
-   together or six pairs separated by colons or hyphens, in either letter case.
-   You do not need an IPv4 address for this option.
-4. Tap Save and connect. Allow Local Network access. Keep the sticks centered
-   while it finds the board. If the board changes address, the app can look
-   up the same device again.
+1. Find the PHONE Pico in the router's device list. Copy its Wi-Fi MAC
+   address. This is the board in the LEFT USB port. The identifier has 12
+   digits or letters A–F. You can also use the 12 characters after SCX2-
+   in that board's Bonjour service name. Keep the identifier private.
+2. On Android, open Bridge menu → Connection settings → Pico W / Xbox
+   bridge (SCX2). On iPhone, open Bridge → Bridge settings → SCX2.
+3. Use port 42736. Turn on Find my Pico automatically. The Android option
+   appears only for this port. Enter the identifier in Phone Pico Wi-Fi ID.
+   Colons or hyphens between pairs are fine. No IP address or Wi-Fi password
+   is needed in the app.
+4. Tap Connect on Android or Save and connect on iPhone. Allow local network
+   access if prompted. Keep both sticks centered until the controls are ready.
+   The app can look for the same board again after its IP address changes.
+
+The phone Pico's ID helps find the device. Anyone on the same network may
+see the local discovery request. Keep the boards on a trusted network and
+avoid guest Wi-Fi. Settings for phone discovery stay outside layout exports.
 
 Phone Pico setup and identifier help
-https://github.com/kortorder/simplecontroller-pico-wifi-bridge#connect-an-iphone
+https://github.com/kortorder/simplecontroller-pico-wifi-bridge
 
-What if I have Android, older firmware or no discovery response?
-Use a manual IPv4 address. On iPhone, turn off Find my Pico automatically if
-shown. Check the phone Pico in your router's device list or use the bridge
-project's discovery helper on the same network while the app is disconnected.
-Enter the current phone Pico address and port 42736. On Android choose Bridge
-menu → Connection settings → Pico W / Xbox bridge (SCX2) and tap Connect.
-On iPhone choose Save and connect. A router address reservation can keep that
-address stable. Android preview 10 does not have the iPhone's Bonjour lookup.
+What if my firmware is older or the board is not found?
+Turn off Find my Pico automatically. Look for the phone board's current IPv4
+address in your router or use the bridge project's helper on the same network
+while the app is disconnected. Enter that address and port 42736. Tap Connect
+on Android or Save and connect on iPhone. Update a manual address if it changes.
+A router address reservation can keep it stable.
 
 What else should I check?
 Check power to the XAC and the Pico's data cable first. Verify that the phone
@@ -226,9 +253,9 @@ releases the phone controls. Held actions never resume on their own.
 
 • iPhone can reconnect to the saved destination when reopened. Disconnect
   pauses retries for this visit. Choose Practice to stay offline after relaunch.
-• Android preview 10 can reconnect to the Pico if you return in less than five
-  minutes. After five minutes, use Connect again. Disconnect and Practice
-  cancel automatic reconnection.
+• Android preview 11 can reconnect to the Pico if you return in less than five
+  minutes. At five minutes or more, tap Connect bridge again. Disconnect
+  and Practice cancel automatic reconnection.
 
 PERMOBIL OMNI2 AND THE OPTIONAL SECOND PICO
 
@@ -264,8 +291,8 @@ Pico firmware the CHAIR Pico's Wi-Fi MAC using --chair-mac. This identifier
 belongs to the right-hand board. Keep the chair's Bluetooth address out of the
 setup. The two Picos must be able to exchange local broadcasts.
 
-This board-to-board discovery is independent of the iPhone's automatic lookup.
-It also works when Android uses a manual phone Pico address. If the app says
+Board-to-board discovery works separately from each app's automatic lookup.
+It can work even when the app uses a manual phone Pico address. If the app says
 Connected and buttons work but phone aim fails, check this second link. Center
 the phone stick, pause and try moving it again. When using an older fixed-address
 relay, check that the configured chair address is still current.
@@ -312,69 +339,129 @@ https://github.com/kortorder/simplecontroller-pico-wifi-bridge/blob/main/docs/CR
 
 ONE-FINGER CONTROLS
 
-How do I press one button while using another?
-On iPhone tap Edit, hold the button you want to change, choose Tap to toggle,
-then Done and Save. Tap it once to hold it. Lift and use a second button.
-Tap the first one again to release. Stop clears all phone actions. It cannot
-release independent physical switches or control the chair joystick.
+How do I try the new controls?
+Open the One-finger demo starter. Keep global Hold and Turbo off. In Practice,
+test a short tap, then a hold and a drag. Tap Stop or Release all to clear the
+phone actions. Independent physical switches and the chair joystick still
+respond to their own inputs. Games decide which actions each button performs.
 
-How do I make a button tap, hold or repeat on iPhone?
-For an ordinary button, choose Tap to repeat → Triple tap. Turn on Hold to
-toggle and choose 1000 ms for a one-second lock. Set 100 ms as the tap interval
-for 10 presses a second. Save the layout. One or two taps press normally.
-Three quick taps repeat. A one-second hold locks a steady press. Tap again
-to stop either mode. For repeat, lift within 250 ms on each tap and begin the
-next tap within 300 ms. Double tap is also available as a repeat setting.
+Step-by-step demo
+https://github.com/kortorder/simplecontroller-android/blob/main/profiles/One-finger-demo.md
 
-Can I use Y while Focus is active?
-For games that switch Focus with both stick clicks, use an ordinary iPhone
-button named Focus. Assign only X360LS,X360RS and enable Tap to toggle. Tap
-Focus, lift, then tap Y or another button. Each tap of Focus sends a fresh
-150 ms click of both sticks. The ON badge tracks your request. The game can
-end Focus independently. Check its input display to confirm your mapping.
+How do I keep one button down while pressing another?
+Tap Edit, hold an ordinary button and enable Tap to toggle. Save your changes.
+Tap it once to hold, lift, use a second button and tap the first again to stop.
+For a pickup button, try Center left stick before pressing to stop walking.
+
+Can a button tap, hold and repeat?
+Yes. On a separate ordinary button, enable Hold toggles at 1000 ms. Choose
+Tap to repeat → Triple tap. Set the auto-tap interval to 100 ms. One or two
+taps press normally. Hold for a second to lock a steady press. Three fast taps
+start 10 presses per second. Tap once to stop either mode. Lift within 250 ms
+on each tap and begin the next tap within 300 ms. Double tap is another choice.
+For a plain hold button, Press immediately while waiting for Hold Toggle
+starts the action on first touch. Leave it off to keep the threshold behavior.
+
+How can I walk, sprint and jump with one stick?
+Edit the movement stick and choose Stick+ mode. Give the forward direction
+a Regular Boost at 50% with X360LS and a Super Boost at 95% with X360A(U100).
+The first part of travel moves normally. Farther out the stick click can
+sprint. Near the edge, the A tap can jump. Change these to match your game.
+• Use extended Boost thresholds sets different distances for each direction.
+• Repeat Stick+ digital buttons repeats controller buttons in the active stage.
+  Move inward or center the stick to stop.
+• Deliberate edge reactivation sets how far you need to move back before
+  triggering another single tap. It helps prevent repeats from small shakes.
+
+Can I change auto-center without leaving the game?
+Choose Edit → Add → Auto-center toggle and save. While playing, tap it to
+switch sticks between keeping the position on lift and returning to center.
+This leaves the saved settings intact. Use Center to stop retained movement.
+An advanced Stick+ direction can also use AUTO_CENTER_TOGGLE on its own.
+
+How can I aim and fire with one finger?
+Edit a button. In Button Aim Surface turn on Aim while pressed, choose Right
+stick for Aim output and choose Immediate timing. Try one payload at a time.
+Touch the button, drag to move the aim and lift to release.
+• LT:1.0 aims alone.
+• LT:1.0,RT:1.0 holds both triggers for continuous fire.
+• LT:1.0,RT:1.0(R100)(U50) aims with 50 ms shots every 100 ms.
+
+How do I stay aimed and still use another button?
+Use the settings above with Hold to keep aiming. Choose the hold time, for
+example 1000 ms. LT starts on touch. Hold until aim locks, then lift and
+use a separate fire or action button. Drag the locked pad to adjust aim.
+• For Aim + Focus use LT:1.0,X360LS,X360RS. Both sticks click when aim locks.
+• For Aim + Scope use LT:1.0,X360RS(D200)(U200). The right stick clicks
+  after a short delay. Use the D-pad separately if your game supports zoom.
+• With these two examples, tap once to toggle Focus while staying aimed.
+  Double-tap without dragging to exit aim. Leave Hold to keep aiming off for
+  rapid-fire payloads with repeat timing.
+
+Can I press Y while using standalone Focus?
+Name an ordinary button Focus, use only X360LS,X360RS and enable Tap to toggle.
+Each tap clicks both sticks for 150 ms. Tap Focus, lift, press Y and tap Focus
+again to request exit. The indicator tracks your request. A game can end Focus
+independently. Check its bindings and aim hold or toggle settings.
 
 How can I make small aim movements easier?
-On iPhone open Bridge → Bridge settings → Aim start boost. Raise it a little
-if your game ignores small drags. Lower it if movement jumps. Zero turns it
-off. It saves on this device for the current profile. It applies to direct LT
-right-stick aim buttons and the aiming part of right-stick rings.
+Choose All controls → Aim start boost. It ranges from 0% (off) to 20% for the
+current profile. Increase a little if the game ignores small drags. Lower it
+if the camera jumps. This applies to direct LT right-stick aim buttons and
+right-stick aim rings. Steering and ordinary sticks keep their own sensitivity.
 
-How do I combine controls?
-• Stick+ adds actions at different distances and directions. A stick can move
-  normally, click the stick to sprint, then press A to jump at the outside edge.
-• Button Aim combines a button action with finger movement. Set aim output to
-  the right stick. LT:1.0,RT:1.0 holds both triggers. LT:1.0,RT:1.0(R100)(U50)
-  holds aim and asks for 50 ms shots every 100 ms. Firing depends on the game.
-• On iPhone select Hold to keep aiming to lock a suitable aim button. Drag the
-  locked button to adjust aim. Double-tap without dragging to exit. The iPhone
-  README includes separate Focus and scope setup examples.
-• On iPhone create a new button. Enable Button Aim, choose Left stick as the
-  aim output, then Use Drive + Brake. Touch to accelerate. Move sideways to
-  steer, up to brake left or down to brake right. Lift to release. The optional
-  Double-tap for nitro setting uses the button you assign.
-• Touch Aim can use contact readings if your screen can tell two comfortable
-  touches apart. Use separate buttons or a floating ring if the readings match.
-• Macro Mode completes a timed sequence after one tap. Commands default to
-  200 ms. D delays count from activation. U sets individual press lengths.
-  Commands with the same delay run together.
-• Center stops retained stick movement. On iPhone, Edit → Add → Auto-center
-  toggle lets you switch between returning to center and keeping a position.
+What is Touch Aim?
+Touch Aim can change actions as your contact with the screen changes. You can
+tune how sensitive each stage is and how long it takes to enter. Comfortable
+touches can give identical readings on some phones. In that case, use separate
+aim and fire buttons or a floating ring with actions at different distances.
+A Finish control can close the ring.
 
-Are the two apps identical?
-They share many controller features, starters and receiver choices. Android
-preview 10 has its own interface and picture guide. The newer iPhone options
-for tap count, Drive + Brake, per-profile aim boost and finding the phone
-Pico automatically are specific to iPhone. The videos show the iPhone interface
-and may show an earlier version. Use the written setup steps for newer options.
+How do I steer and use both pedals on one pad?
+Try Drive + Brake on the One-finger demo's Drive page. Touch to accelerate.
+Drag sideways to steer. Move vertically to brake and steer in reverse. Move
+sideways again to return to acceleration. Lift to release the pedals.
+• For a new pad use Edit → Add → Button → Button Aim Surface → Use Drive +
+  Brake. This replaces the chosen button's action. Choose Double-tap for nitro
+  and select your game's input. Tap twice in one spot. You can steer while
+  holding the second touch.
+• For separate vertical steering, use Aim while pressed → Aim output → Left
+  stick and choose Stick movement → Up/down for steering. Up steers left
+  and down steers right. Reverse left/right swaps those directions. Use
+  RT:1.0 for gas, LT:1.0 for brake or a blank payload to steer alone.
 
-How do I protect my layout?
-Install a matching app update over the current copy. Do not uninstall first.
-Back up your profiles before changing devices or trying a different build.
-On iPhone choose Profiles → Export all profiles. Native backups using triple
-tap require format 29 support. Use this version or newer to open them. Use
-Import Android profiles for supported Android documents. An Android original
-can be exported unchanged. Some iPhone edits cannot be exported to Android.
-The signed Android community app is separate from the original Android app.
+How does Macro Mode work?
+One tap completes a timed sequence even after you lift. Commands default to
+200 ms. D sets each delay from the initial touch. U sets each press length.
+Equal delays run together. X360A(U100),X360A(D500)(U100),X360B(D800)(U100)
+presses A immediately and at 500 ms, then B at 800 ms. Stop, changing pages
+or leaving the app cancels the sequence.
+
+BACKUPS AND IPHONE LAYOUTS
+
+How do I back up my layouts?
+On Android choose All controls → Profiles → Export all profiles. Keep the
+original backup. Hold a saved profile and choose Export to file for one layout.
+New Android controls can require profile format 18. Keep a separate backup on
+iPhone using Profiles → Export all profiles.
+
+How do I copy a layout from iPhone?
+1. Save the native layout export as a JSON file. Android supports compatible
+   iPhone layout formats 20 through 29.
+2. Open All controls → Profiles → Import profile file on Android. Choose
+   the JSON file and read the warning or profile count.
+3. For one layout, choose an unused name and tap Import and load. For a
+   backup, tap Import all. The app keeps existing profiles, renames duplicates
+   and leaves the current profile selected for a multi-profile import.
+4. Try the copy in Practice. Check the size of controls, stick response and
+   any global Hold or Turbo settings before you connect.
+
+This copies compatible layouts. Saved iPhone presets, connection pairing,
+sensor recordings and calibration stay separate. If a calibrated Touch Aim
+pad blocks import, make a manual version in a copy on iPhone, export that
+copy and calibrate again on Android. Some layouts cannot transfer. Keep the
+original exports for each platform. The videos show the iPhone interface.
+Use the Android picture guide and these written steps for Android menus.
 
 Where can I ask for help?
 Include the app version, connection mode, hardware and the failing step.

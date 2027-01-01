@@ -18,11 +18,18 @@ import com.example.simplecontroller.model.ButtonDirectionalSettings
 import com.example.simplecontroller.model.ButtonAimDpadMode
 import com.example.simplecontroller.model.ButtonAimDpadOrigin
 import com.example.simplecontroller.model.ButtonAimOutput
+import com.example.simplecontroller.model.ButtonAimStickInputMapping
+import com.example.simplecontroller.model.DriveButtons
+import com.example.simplecontroller.model.isStick
 import com.example.simplecontroller.model.ButtonAimPayloadTiming
 import com.example.simplecontroller.model.ButtonAimStickProfile
 import com.example.simplecontroller.model.TouchAimOutput
 import com.example.simplecontroller.model.TouchAimMode
 import com.example.simplecontroller.model.TouchAimShootBehavior
+import com.example.simplecontroller.model.gestureOptionsError
+import com.example.simplecontroller.model.liveCenterError
+import com.example.simplecontroller.model.clearGestureOptions
+import com.example.simplecontroller.model.tapRepeatCount
 import com.example.simplecontroller.model.TouchStageAction
 import com.example.simplecontroller.model.PageAction
 import com.example.simplecontroller.model.pageActionNeedsTarget
@@ -76,6 +83,7 @@ class PropertySheetBuilder(
         val widthSeek: SeekBar,
         val heightSeek: SeekBar,
         val sensitivityField: EditText?,
+        val gestures: GestureFields?,
         val holdToggle: CheckBox,
         val macroMode: CheckBox,
         val autoTapEnabled: CheckBox,
@@ -90,6 +98,8 @@ class PropertySheetBuilder(
         val stickPlusMode: CheckBox,
         val stickPlusRepeatEnabled: CheckBox,
         val stickPlusRepeatInterval: SeekBar,
+        val rearmEnabled: CheckBox,
+        val rearmGap: SeekBar,
         val directionalContainer: LinearLayout,
         val payloadField: AutoCompleteTextView,
         val excludeFromCameraFollow: CheckBox,
@@ -100,6 +110,29 @@ class PropertySheetBuilder(
         val pageAction: PageActionComponents?,
         val stickProfiles: StickDirectionalProfileComponents?
     )
+
+    private data class GestureFields(
+        val group: LinearLayout,
+        val toggle: CheckBox, val startNow: CheckBox, val repeat: Spinner,
+        val center: CheckBox, val lockAim: CheckBox
+    ) {
+        fun clear() {
+            toggle.isChecked = false
+            startNow.isChecked = false
+            repeat.setSelection(0)
+            center.isChecked = false
+            lockAim.isChecked = false
+        }
+
+        fun writeTo(c: Control) {
+            c.tapToHoldEnabled = toggle.isChecked
+            c.holdFiresImmediately = startNow.isChecked && c.holdToggle
+            c.doubleTapRepeatEnabled = repeat.selectedItemPosition == 1
+            c.tripleTapRepeatEnabled = repeat.selectedItemPosition == 2
+            c.centerLeftStickBeforePress = center.isChecked
+            c.holdToLatchAimEnabled = lockAim.isChecked
+        }
+    }
 
     private data class TouchAimComponents(
         val mode: Spinner,
@@ -160,6 +193,9 @@ class PropertySheetBuilder(
         val saveProfileButton: Button,
         val manageProfilesButton: Button,
         val aimOutput: Spinner,
+        val stickInputMapping: Spinner,
+        val reverseSteering: CheckBox,
+        val nitro: Spinner,
         val payloadTiming: Spinner,
         val cancelOnBoundaryExit: CheckBox,
         val rearmOnBoundaryReturn: CheckBox,
@@ -271,7 +307,20 @@ class PropertySheetBuilder(
 
         alertDialog.show()
         sheetStyle.dialog(alertDialog)
+        if (model.type == ControlType.BUTTON) {
+            alertDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val error = gestureDraftError(components)
+                if (error == null) {
+                    saveProperties(components)
+                    alertDialog.dismiss()
+                } else Toast.makeText(context, error, Toast.LENGTH_LONG).show()
+            }
+        }
         floatingOptions.setOnClickListener {
+            gestureDraftError(components)?.let {
+                Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+                return@setOnClickListener
+            }
             saveProperties(components)
             alertDialog.dismiss()
             (context as? MainActivity)?.editFloatingControlOptions(model)
@@ -279,6 +328,10 @@ class PropertySheetBuilder(
 
         components.touchAim?.let { fields ->
             fields.calibrateButton.setOnClickListener {
+                gestureDraftError(components)?.let {
+                    Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
                 saveProperties(components)
                 alertDialog.dismiss()
                 (context as? MainActivity)?.startTouchAimCalibration(model.id)
@@ -299,34 +352,62 @@ class PropertySheetBuilder(
                 (context as? MainActivity)?.startTouchAimCalibration(model.id, profile)
             }
             fields.savedCalibrationsButton.setOnClickListener {
+                gestureDraftError(components)?.let {
+                    Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
                 saveProperties(components)
                 showSavedCalibrationList(alertDialog)
             }
             fields.saveManualProfileButton.setOnClickListener {
+                gestureDraftError(components)?.let {
+                    Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
                 saveProperties(components)
                 promptSaveManualTouchAimProfile()
             }
             fields.manageManualProfilesButton.setOnClickListener {
+                gestureDraftError(components)?.let {
+                    Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
                 saveProperties(components)
                 showManualTouchAimProfileList(alertDialog)
             }
         }
         components.buttonAim?.let { fields ->
             fields.saveProfileButton.setOnClickListener {
+                gestureDraftError(components)?.let {
+                    Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
                 saveProperties(components)
                 promptSaveButtonAimProfile()
             }
             fields.manageProfilesButton.setOnClickListener {
+                gestureDraftError(components)?.let {
+                    Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
                 saveProperties(components)
                 showButtonAimProfileList(alertDialog)
             }
         }
         components.stickProfiles?.let { fields ->
             fields.saveProfileButton.setOnClickListener {
+                gestureDraftError(components)?.let {
+                    Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
                 saveProperties(components)
                 promptSaveStickDirectionalProfile()
             }
             fields.manageProfilesButton.setOnClickListener {
+                gestureDraftError(components)?.let {
+                    Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
                 saveProperties(components)
                 showStickDirectionalProfileList(alertDialog)
             }
@@ -518,8 +599,33 @@ class PropertySheetBuilder(
             model.type == ControlType.BUTTON && model.autoTapEnabled
         )
 
+        val gestures = if (model.type == ControlType.BUTTON) {
+            val group = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+            container.addView(group)
+            val toggle = addCheckBox(group, "Tap to toggle", model.tapToHoldEnabled)
+            val startNow = addCheckBox(group, "Press immediately while waiting for Hold Toggle", model.holdFiresImmediately)
+            val repeat = addChoice(group, "Tap to repeat", listOf("Off", "Double tap", "Triple tap"),
+                (model.tapRepeatCount - 1).coerceAtLeast(0))
+            repeat.contentDescription = "Tap to repeat"
+            group.addView(TextView(context).apply {
+                text = "Tap once to stop repeating. You can still hold to lock a steady press. Set repeat speed in the interval field above."
+            })
+            val center = addCheckBox(group, "Center left stick before pressing", model.centerLeftStickBeforePress)
+            val lockAim = addCheckBox(group, "Hold to keep aiming", model.holdToLatchAimEnabled)
+            group.addView(TextView(context).apply {
+                text = "With Button Aim on, hold for the time above and lift to stay aimed. Drag to adjust. Double-tap to exit. With a Focus or Scope payload, one tap switches Focus."
+            })
+            GestureFields(group, toggle, startNow, repeat, center, lockAim)
+        } else null
+
         val buttonAimComponents = if (model.type == ControlType.BUTTON) {
-            addButtonAimUI(container) { checked ->
+            addButtonAimUI(container, onDriveSelected = {
+                earlyButtonPayload?.setText("RT:1.0", false)
+                gestures?.clear()
+                holdToggle.isChecked = false
+                macroMode.isChecked = false
+                autoTapEnabled.isChecked = false
+            }) { checked ->
                 if (checked) {
                     macroMode.isChecked = false
                     autoTapEnabled.isChecked = false
@@ -541,7 +647,49 @@ class PropertySheetBuilder(
         } else null
 
         if (model.type == ControlType.BUTTON) {
+            val options = requireNotNull(gestures)
+            fun showInterval() {
+                autoTapIntervalMs.visibility = if (options.group.visibility == View.VISIBLE &&
+                    (autoTapEnabled.isChecked || options.repeat.selectedItemPosition > 0)) View.VISIBLE else View.GONE
+            }
+            options.repeat.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+                override fun onItemSelected(parent: AdapterView<*>?, view: View?, index: Int, id: Long) {
+                    if (index > 0) {
+                        options.toggle.isChecked = false
+                        options.lockAim.isChecked = false
+                        macroMode.isChecked = false
+                        autoTapEnabled.isChecked = false
+                    }
+                    showInterval()
+                }
+            }
+            options.startNow.setOnCheckedChangeListener { _, checked -> if (checked) holdToggle.isChecked = true }
+            options.toggle.setOnCheckedChangeListener { _, checked ->
+                if (checked) {
+                    holdToggle.isChecked = false
+                    macroMode.isChecked = false
+                    autoTapEnabled.isChecked = false
+                    options.repeat.setSelection(0)
+                    options.lockAim.isChecked = false
+                }
+            }
+            options.lockAim.setOnCheckedChangeListener { _, checked ->
+                if (checked) {
+                    holdToggle.isChecked = false
+                    options.toggle.isChecked = false
+                    options.repeat.setSelection(0)
+                    macroMode.isChecked = false
+                    autoTapEnabled.isChecked = false
+                    buttonAimComponents?.enabled?.isChecked = true
+                }
+            }
             macroMode.setOnCheckedChangeListener { _, checked ->
+                if (checked) {
+                    val center = options.center.isChecked
+                    options.clear()
+                    options.center.isChecked = center
+                }
                 macroHelp.visibility = if (checked) View.VISIBLE else View.GONE
                 if (checked) {
                     holdToggle.isChecked = false
@@ -551,7 +699,8 @@ class PropertySheetBuilder(
                 }
             }
             autoTapEnabled.setOnCheckedChangeListener { _, checked ->
-                autoTapIntervalMs.visibility = if (checked) View.VISIBLE else View.GONE
+                if (checked) options.clear()
+                showInterval()
                 if (checked) {
                     macroMode.isChecked = false
                     holdToggle.isChecked = false
@@ -560,6 +709,11 @@ class PropertySheetBuilder(
                 }
             }
             holdToggle.setOnCheckedChangeListener { _, checked ->
+                if (!checked) options.startNow.isChecked = false
+                if (checked) {
+                    options.toggle.isChecked = false
+                    options.lockAim.isChecked = false
+                }
                 if (checked) {
                     macroMode.isChecked = false
                     autoTapEnabled.isChecked = false
@@ -592,9 +746,9 @@ class PropertySheetBuilder(
                 buttonDirectionalComponents?.enabled?.isEnabled = !localAction
                 holdDurationField.visibility = if (localAction) View.GONE else View.VISIBLE
                 earlyButtonPayload?.visibility = if (localAction) View.GONE else View.VISIBLE
-                autoTapIntervalMs.visibility = if (!localAction && autoTapEnabled.isChecked) {
-                    View.VISIBLE
-                } else View.GONE
+                options.group.visibility = if (localAction) View.GONE else View.VISIBLE
+                if (localAction) options.clear()
+                showInterval()
                 if (localAction) {
                     macroMode.isChecked = false
                     holdToggle.isChecked = false
@@ -707,6 +861,21 @@ class PropertySheetBuilder(
             repeatOptions.visibility = if (checked) View.VISIBLE else View.GONE
         }
 
+        val rearmEnabled = addCheckBox(repeatContainer, "Deliberate edge reactivation",
+            model.stickPlusEdgeRearmHysteresis != null, isStick)
+        val edgeOptions = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        repeatContainer.addView(edgeOptions)
+        val percent = ((model.stickPlusEdgeRearmHysteresis ?: 0.04f) * 100).roundToInt().coerceIn(0, 25)
+        val rearmGap = addSeekBarWithLabel(edgeOptions, "Move inward: $percent%", 25, percent,
+            { "Move inward: $it%" })
+        edgeOptions.addView(TextView(context).apply {
+            text = "For a single tap such as X360A(U100), move inward before returning to the edge to tap again. This helps prevent accidental repeats. Auto-center directions always use a 4% gap."
+        })
+        edgeOptions.visibility = if (rearmEnabled.isChecked) View.VISIBLE else View.GONE
+        rearmEnabled.setOnCheckedChangeListener { _, enabled ->
+            edgeOptions.visibility = if (enabled) View.VISIBLE else View.GONE
+        }
+
         // Container for directional settings
         val directionalContainer = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -739,10 +908,10 @@ class PropertySheetBuilder(
         
         return UIComponents(
             nameField, circularButton, widthSeek, heightSeek, sensitivityField,
-            holdToggle, macroMode, autoTapEnabled, autoTapIntervalMs,
+            gestures, holdToggle, macroMode, autoTapEnabled, autoTapIntervalMs,
             autoCenter, holdDurationField, swipeActivate,
             holdLeftWhileTouch, doubleTapClickLock, toggleLeftClick, directionalMode, stickPlusMode,
-            stickPlusRepeatEnabled, stickPlusRepeatInterval,
+            stickPlusRepeatEnabled, stickPlusRepeatInterval, rearmEnabled, rearmGap,
             directionalContainer, payloadField, excludeFromCameraFollow, cameraFollowStrength,
             touchAimComponents, buttonAimComponents,
             buttonDirectionalComponents,
@@ -847,10 +1016,12 @@ class PropertySheetBuilder(
 
     private fun addButtonAimUI(
         container: LinearLayout,
+        onDriveSelected: () -> Unit,
         onEnabledChanged: (Boolean) -> Unit = {}
     ): ButtonAimComponents {
         addSectionTitle(container, "Button Aim Surface")
         val enabled = addCheckBox(container, "Aim while pressed", model.buttonAimEnabled)
+        val useDrive = largeActionButton(container, "Use Drive + Brake")
         val saveProfileButton = largeActionButton(
             container,
             "Save changes as new Button Aim profile"
@@ -934,6 +1105,26 @@ class PropertySheetBuilder(
             orientation = LinearLayout.VERTICAL
             continuousAimOptions.addView(this)
         }
+        val stickInputMapping = addChoice(
+            stickOptions, "Stick movement",
+            listOf("Follow finger", "Up/down for steering", "Drive + Brake"),
+            model.buttonAimStickInputMapping.ordinal
+        )
+        val reverseSteering = addCheckBox(stickOptions, "Reverse left/right", model.buttonAimInvertX)
+        val driveOptions = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            stickOptions.addView(this)
+            addView(TextView(context).apply {
+                text = "This replaces the current action with full RT and LT. Touch to accelerate, then drag sideways to steer. Swipe up to brake left or down to brake right. Slide sideways again to accelerate. Lift to release. Hold, Alternate and directional actions turn off."
+            })
+        }
+        val nitro = addChoice(
+            driveOptions, "Double-tap for nitro", DriveButtons.choices.values.toList(),
+            DriveButtons.choices.keys.indexOf(model.buttonAimNitroPayload)
+        )
+        driveOptions.addView(TextView(context).apply {
+            text = "Tap twice in the same spot. Keep steering on the second touch."
+        })
         val stickProfile = addChoice(
             stickOptions,
             "Stick movement profile",
@@ -1188,7 +1379,49 @@ class PropertySheetBuilder(
             model.buttonAimAlternateHaptics
         )
 
+        var previousMapping = model.buttonAimStickInputMapping.ordinal
+        fun updateSteeringVisibility() {
+            val combined = stickInputMapping.selectedItemPosition == ButtonAimStickInputMapping.DRIVE_AND_BRAKE.ordinal
+            driveOptions.visibility = if (combined) View.VISIBLE else View.GONE
+            reverseSteering.visibility = if (combined) View.GONE else View.VISIBLE
+            if (combined && previousMapping != stickInputMapping.selectedItemPosition) {
+                onDriveSelected()
+                aimOutput.setSelection(2)
+                reverseSteering.isChecked = false
+                payloadTiming.setSelection(0)
+                oneShotAlternateEnabled.isChecked = false
+                stickUsesTouchPosition.isChecked = false
+                autoCenter.isChecked = true
+                val dp = context.resources.displayMetrics.density
+                stickDeadzone.setText((4f * dp).roundToInt().toString())
+                stickFullDisplacement.setText((32f * dp).roundToInt().toString())
+            }
+            previousMapping = stickInputMapping.selectedItemPosition
+        }
+        useDrive.setOnClickListener {
+            if (!enabled.isEnabled) {
+                Toast.makeText(context, "Choose Ordinary payload first.", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            enabled.isChecked = true
+            aimOutput.setSelection(2)
+            stickInputMapping.setSelection(ButtonAimStickInputMapping.DRIVE_AND_BRAKE.ordinal)
+            updateSteeringVisibility()
+            nitro.post { nitro.requestRectangleOnScreen(android.graphics.Rect(0, 0, nitro.width, nitro.height)) }
+        }
+        stickInputMapping.contentDescription = "Stick movement"
+        nitro.contentDescription = "Double-tap for nitro"
+        stickInputMapping.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) =
+                updateSteeringVisibility()
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+        updateSteeringVisibility()
         fun updateOutputVisibility() {
+            if (aimOutput.selectedItemPosition != 2 &&
+                stickInputMapping.selectedItemPosition == ButtonAimStickInputMapping.DRIVE_AND_BRAKE.ordinal) {
+                stickInputMapping.setSelection(0)
+            }
             val mouseSelected = aimOutput.selectedItemPosition == 0 ||
                 aimOutput.selectedItemPosition == 4
             val stickSelected = aimOutput.selectedItemPosition == 1 ||
@@ -1238,6 +1471,9 @@ class PropertySheetBuilder(
             saveProfileButton = saveProfileButton,
             manageProfilesButton = manageProfilesButton,
             aimOutput = aimOutput,
+            stickInputMapping = stickInputMapping,
+            reverseSteering = reverseSteering,
+            nitro = nitro,
             payloadTiming = payloadTiming,
             cancelOnBoundaryExit = cancelOnBoundaryExit,
             rearmOnBoundaryReturn = rearmOnBoundaryReturn,
@@ -1693,7 +1929,7 @@ class PropertySheetBuilder(
             .setTitle("Save $modeLabel profile")
             .setMessage(
                 "Saves Up, Down, Left, and Right commands plus every Regular Boost and Super Boost " +
-                    "command and threshold. It does not save the stick's size, position, LS/RS " +
+                    "command and threshold, including edge reactivation. It does not save the stick's size, position, LS/RS " +
                     "payload, sensitivity, auto-center, or Linear/Response Curve type."
             )
             .setView(input)
@@ -2038,7 +2274,11 @@ class PropertySheetBuilder(
                 propertyDialog.dismiss()
                 reopenPropertySheet()
             } else {
-                Toast.makeText(context, profile.validationError() ?: "This profile cannot be applied.", Toast.LENGTH_LONG).show()
+                val message = if (profile.stickInputMapping == ButtonAimStickInputMapping.DRIVE_AND_BRAKE ||
+                    model.buttonAimStickInputMapping == ButtonAimStickInputMapping.DRIVE_AND_BRAKE)
+                    "Use Apply complete profile to change a Drive + Brake pad."
+                else profile.validationError() ?: "This profile cannot be applied."
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
             }
         }
         largeActionButton(actions, "Apply complete profile").setOnClickListener {
@@ -2480,7 +2720,7 @@ class PropertySheetBuilder(
             container, 
             "Width: ${model.w.roundToInt()} px",
             maxSize,
-            model.w.roundToInt().coerceIn(40, maxSize),
+            dimensionSliderPosition(model.w, maxSize),
             { "Width: $it px" },
             widthText
         )
@@ -2491,7 +2731,7 @@ class PropertySheetBuilder(
             container, 
             "Height: ${model.h.roundToInt()} px",
             maxSize,
-            model.h.roundToInt().coerceIn(40, maxSize),
+            dimensionSliderPosition(model.h, maxSize),
             { "Height: $it px" },
             heightText
         )
@@ -2858,6 +3098,29 @@ class PropertySheetBuilder(
     /**
      * Save all properties from UI components to the model
      */
+    private fun gestureDraftError(fields: UIComponents): String? {
+        val options = fields.gestures ?: return null
+        val aim = fields.buttonAim ?: return null
+        if (aim.enabled.isChecked && aim.aimOutput.selectedItemPosition == 2 &&
+            aim.stickInputMapping.selectedItemPosition == ButtonAimStickInputMapping.DRIVE_AND_BRAKE.ordinal) return null
+        if ((fields.pageAction?.action?.selectedItemPosition ?: 0) != 0) return null
+        val draft = model.copy(
+            payload = fields.payloadField.text.toString().trim(), name = fields.nameField.text.toString(),
+            pageAction = PageAction.NONE, holdToggle = fields.holdToggle.isChecked,
+            autoTapEnabled = fields.autoTapEnabled.isChecked, macroModeEnabled = fields.macroMode.isChecked,
+            holdDurationMs = fields.holdDurationField.text.toString().toLongOrNull() ?: 400L,
+            autoTapIntervalMs = fields.autoTapIntervalMs.text.toString().toLongOrNull() ?: model.autoTapIntervalMs,
+            buttonDirectional = model.buttonDirectional.copy(enabled = fields.buttonDirectional?.enabled?.isChecked == true),
+            buttonAimEnabled = aim.enabled.isChecked,
+            buttonAimStickInputMapping = com.example.simplecontroller.model.ButtonAimStickInputMapping.entries[aim.stickInputMapping.selectedItemPosition.coerceIn(0,2)],
+            buttonAimOneShotAlternateEnabled = aim.oneShotAlternateEnabled.isChecked,
+            buttonAimPayloadTiming = if (aim.payloadTiming.selectedItemPosition == 0)
+                ButtonAimPayloadTiming.IMMEDIATE else ButtonAimPayloadTiming.SEND_ON_RELEASE
+        )
+        options.writeTo(draft)
+        return draft.gestureOptionsError() ?: draft.liveCenterError()
+    }
+
     private fun saveProperties(components: UIComponents) {
         model.excludeFromCameraFollow = components.excludeFromCameraFollow.isChecked
         if (model.type == ControlType.BUTTON &&
@@ -2872,8 +3135,8 @@ class PropertySheetBuilder(
         // Save common properties
         model.name = components.nameField.text.toString()
         model.circularButton = model.type == ControlType.BUTTON && components.circularButton.isChecked
-        model.w = components.widthSeek.progress.toFloat().coerceAtLeast(40f)
-        model.h = components.heightSeek.progress.toFloat().coerceAtLeast(40f)
+        model.w = components.widthSeek.run { dimensionAfterEdit(model.w, progress, max) }
+        model.h = components.heightSeek.run { dimensionAfterEdit(model.h, progress, max) }
         model.payload = components.payloadField.text.toString().trim()
         if (model.type == ControlType.BUTTON &&
             model.name.isBlank() &&
@@ -2913,6 +3176,7 @@ class PropertySheetBuilder(
             model.swipeActivate = components.swipeActivate.isChecked
             components.buttonAim?.let(::saveButtonAimProperties)
             components.buttonDirectional?.let(::saveButtonDirectionalProperties)
+            components.gestures?.writeTo(model)
             model.macroModeEnabled = components.macroMode.isChecked && !model.holdToggle &&
                 !model.autoTapEnabled && !model.buttonAimEnabled && !model.buttonDirectional.enabled
             if (model.macroModeEnabled) {
@@ -2930,6 +3194,7 @@ class PropertySheetBuilder(
                     fields.targetIds.getOrNull(fields.target.selectedItemPosition).orEmpty()
                 } else ""
                 if (action != PageAction.NONE) {
+                    model.clearGestureOptions()
                     model.macroModeEnabled = false
                     model.holdToggle = false
                     model.autoTapEnabled = false
@@ -2939,6 +3204,7 @@ class PropertySheetBuilder(
                     model.buttonAimPayloadTiming = ButtonAimPayloadTiming.IMMEDIATE
                 }
             }
+            components.buttonAim?.let(::saveStickMapping)
         }
         
         // Stick/Touchpad properties
@@ -2965,6 +3231,10 @@ class PropertySheetBuilder(
             model.type == ControlType.RADIAL_CURVED_STICK) {
             model.directionalMode = components.directionalMode.isChecked
             model.stickPlusMode = components.stickPlusMode.isChecked
+            model.stickPlusEdgeRearmHysteresis = if (components.rearmEnabled.isChecked) {
+                val percent = components.rearmGap.progress
+                model.stickPlusEdgeRearmHysteresis?.takeIf { (it * 100).roundToInt() == percent } ?: percent / 100f
+            } else null
             model.stickPlusRepeatIntervalMilliseconds = if (components.stickPlusRepeatEnabled.isChecked) {
                 components.stickPlusRepeatInterval.progress + 16
             } else null
@@ -3172,6 +3442,34 @@ class PropertySheetBuilder(
             }
         }
         model.buttonDirectional = settings
+    }
+
+    private fun saveStickMapping(fields: ButtonAimComponents) {
+        val selection = ButtonAimStickInputMapping.entries.getOrNull(fields.stickInputMapping.selectedItemPosition)
+        val stick = model.buttonAimEnabled && model.buttonAimOutput.isStick()
+        val combined = stick && selection == ButtonAimStickInputMapping.DRIVE_AND_BRAKE &&
+            model.buttonAimOutput == ButtonAimOutput.LEFT_STICK
+        val supportsTransform = stick && (combined || !model.buttonAimOneShotAlternateEnabled ||
+            model.buttonAimAlternateOutput.isStick())
+        model.buttonAimStickInputMapping = when {
+            combined -> ButtonAimStickInputMapping.DRIVE_AND_BRAKE
+            supportsTransform && selection == ButtonAimStickInputMapping.VERTICAL_TO_HORIZONTAL -> selection
+            else -> ButtonAimStickInputMapping.STANDARD
+        }
+        model.buttonAimInvertX = supportsTransform && !combined && fields.reverseSteering.isChecked
+        model.buttonAimNitroPayload = if (combined)
+            DriveButtons.choices.keys.elementAtOrNull(fields.nitro.selectedItemPosition).orEmpty() else ""
+        if (combined) {
+            model.clearGestureOptions()
+            model.payload = "RT:1.0"
+            model.holdToggle = false
+            model.autoTapEnabled = false
+            model.macroModeEnabled = false
+            model.buttonAimPayloadTiming = ButtonAimPayloadTiming.IMMEDIATE
+            model.buttonAimStickUsesTouchPosition = false
+            model.buttonAimOneShotAlternateEnabled = false
+            model.buttonDirectional.enabled = false
+        }
     }
 
     private fun saveButtonAimProperties(fields: ButtonAimComponents) {

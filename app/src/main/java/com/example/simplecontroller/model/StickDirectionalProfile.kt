@@ -21,7 +21,8 @@ data class StickDirectionalSettings(
     val downSuperBoostCommand: String,
     val leftSuperBoostCommand: String,
     val rightSuperBoostCommand: String,
-    val extendedBoost: ExtendedBoostSettings = ExtendedBoostSettings()
+    val extendedBoost: ExtendedBoostSettings = ExtendedBoostSettings(),
+    val stickPlusEdgeRearmHysteresis: Float? = null
 ) {
     fun validationError(): String? {
         if (!boostThreshold.isFinite() || boostThreshold !in 0.1f..1f ||
@@ -32,6 +33,11 @@ data class StickDirectionalSettings(
             return "A saved directional command is too long."
         }
         commands().payloadModifiersValidationError()?.let { return it }
+        if (commands().any { it.contains("AUTO_CENTER", true) && LiveCenter.parse(it) == null })
+            return "An auto-center direction needs its own standalone action."
+        if (stickPlusEdgeRearmHysteresis != null &&
+            (!stickPlusEdgeRearmHysteresis.isFinite() || stickPlusEdgeRearmHysteresis !in 0f..0.25f))
+            return "Stick+ reactivation needs 0 to 25% inward travel."
         extendedBoost.validationError(superBoostThreshold)?.let { return it }
         return null
     }
@@ -73,7 +79,8 @@ data class StickDirectionalProfile(
         const val REPEAT_PAYLOAD_SCHEMA_VERSION = 4
         const val DELAY_PAYLOAD_SCHEMA_VERSION = 5
         const val RELEASE_PAYLOAD_SCHEMA_VERSION = 6
-        const val CURRENT_SCHEMA_VERSION = RELEASE_PAYLOAD_SCHEMA_VERSION
+        const val EDGE_SCHEMA_VERSION = 7
+        const val CURRENT_SCHEMA_VERSION = EDGE_SCHEMA_VERSION
         const val MAX_NAME_LENGTH = 80
     }
 
@@ -81,7 +88,7 @@ data class StickDirectionalProfile(
         if (schemaVersion !in 1..CURRENT_SCHEMA_VERSION) {
             return "This profile version is not supported."
         }
-        if (schemaVersion < requiredSchemaVersion()) return "Payload modifiers require directional profile version ${requiredSchemaVersion()}."
+        if (schemaVersion < requiredSchemaVersion()) return "Saved directional settings require profile version ${requiredSchemaVersion()}."
         if (name.trim().isEmpty() || name.trim().length > MAX_NAME_LENGTH) {
             return "Choose a profile name from 1 to $MAX_NAME_LENGTH characters."
         }
@@ -89,6 +96,8 @@ data class StickDirectionalProfile(
     }
 
     fun requiredSchemaVersion(): Int = when {
+        settings.stickPlusEdgeRearmHysteresis != null ||
+            settings.commands().any { LiveCenter.parse(it) != null } -> EDGE_SCHEMA_VERSION
         settings.commands().any(PayloadModifiers::hasReleaseModifiers) -> RELEASE_PAYLOAD_SCHEMA_VERSION
         settings.commands().any(PayloadModifiers::hasDelayModifiers) -> DELAY_PAYLOAD_SCHEMA_VERSION
         settings.commands().any(PayloadModifiers::hasRepeatModifiers) -> REPEAT_PAYLOAD_SCHEMA_VERSION
@@ -128,6 +137,7 @@ data class StickDirectionalProfile(
         control.leftSuperBoostCommand = leftSuperBoostCommand
         control.rightSuperBoostCommand = rightSuperBoostCommand
         control.extendedBoost = extendedBoost
+        control.stickPlusEdgeRearmHysteresis = stickPlusEdgeRearmHysteresis
     }
 }
 
@@ -162,7 +172,8 @@ fun Control.captureStickDirectionalProfile(
             downSuperBoostCommand = downSuperBoostCommand,
             leftSuperBoostCommand = leftSuperBoostCommand,
             rightSuperBoostCommand = rightSuperBoostCommand,
-            extendedBoost = extendedBoost
+            extendedBoost = extendedBoost,
+            stickPlusEdgeRearmHysteresis = stickPlusEdgeRearmHysteresis
         )
     )
     return profile.copy(schemaVersion = profile.requiredSchemaVersion()).takeIf { it.validationError() == null }

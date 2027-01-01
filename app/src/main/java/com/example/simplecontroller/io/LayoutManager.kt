@@ -89,7 +89,7 @@ class LayoutManager(
     /**
      * Create a new control of the specified type
      */
-    fun createControl(type: ControlType, touchAimGameMouse: Boolean = false) {
+    fun createControl(type: ControlType, touchAimGameMouse: Boolean = false, centerToggle: Boolean = false) {
         val w = when (type) {
             ControlType.BUTTON -> 140f
             ControlType.TOUCH_AIM -> 500f
@@ -106,7 +106,7 @@ class LayoutManager(
 
         // Create control model with default payload
         val payload = when(type) {
-            ControlType.BUTTON -> "X360"
+            ControlType.BUTTON -> if (centerToggle) "AUTO_CENTER_TOGGLE" else "X360"
             ControlType.STICK -> "STICK"
             ControlType.CURVED_STICK -> "STICK"
             ControlType.RADIAL_CURVED_STICK -> "STICK"
@@ -121,7 +121,8 @@ class LayoutManager(
             x = x0, y = y0, w = w, h = h,
             payload = payload,
             touchAimGameMouse = type == ControlType.TOUCH_AIM && touchAimGameMouse,
-            name = if (type == ControlType.TOUCH_AIM && touchAimGameMouse) {
+            circularButton = centerToggle,
+            name = if (centerToggle) "Auto" else if (type == ControlType.TOUCH_AIM && touchAimGameMouse) {
                 "Touch Aim (Game Mouse)"
             } else ""
         )

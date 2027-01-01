@@ -26,6 +26,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.core.widget.doAfterTextChanged
 import androidx.core.view.children
 import androidx.core.view.doOnNextLayout
 import androidx.core.view.ViewCompat
@@ -61,6 +62,8 @@ import com.example.simplecontroller.io.stableLegacyBasePageId
 import com.example.simplecontroller.io.uniqueImportedProfileName
 import com.example.simplecontroller.io.validateImportedProfileName
 import com.example.simplecontroller.model.Control
+import com.example.simplecontroller.model.LiveCenter
+import com.example.simplecontroller.model.allCenterByDefault
 import com.example.simplecontroller.model.ControllerPage
 import com.example.simplecontroller.model.ControllerPageOption
 import com.example.simplecontroller.model.ControllerPageSession
@@ -85,6 +88,8 @@ import com.example.simplecontroller.model.remapControlIds
 import com.example.simplecontroller.model.withGeometry
 import com.example.simplecontroller.model.withOnlyControlIds
 import com.example.simplecontroller.net.NetworkClient
+import com.example.simplecontroller.net.scx2.PhonePico
+import com.example.simplecontroller.net.scx2.Scx2Codec
 import com.example.simplecontroller.ui.ControlView
 import com.example.simplecontroller.ui.GlobalSettings
 import com.example.simplecontroller.ui.SwipeManager
@@ -147,6 +152,7 @@ class MainActivity : AppCompatActivity(), LayoutManager.LayoutCallback {
         set(v) = prefs.edit().putString("current", v).apply()
 
     /* ---------- network settings prefs ---------- */
+    private val pairingPrefs by lazy { getSharedPreferences("pico_pairing", MODE_PRIVATE) }
     private val networkPrefs by lazy { getSharedPreferences("network", MODE_PRIVATE) }
     private val orientationPrefs by lazy { getSharedPreferences("orientation", MODE_PRIVATE) }
     private val orientationStore by lazy {
@@ -171,6 +177,39 @@ class MainActivity : AppCompatActivity(), LayoutManager.LayoutCallback {
     private var displayedPageId: String = ""
     private var editingPageId: String = ""
     private var profileAutosaveBlocked = false
+    private var editingStart: Pair<String, ControllerProfile>? = null
+
+    private fun rememberBeforeEditing() {
+        // Copy mutable controls, including their directional settings.
+        editingStart = layoutName to controllerProfile.copy(pages = controllerProfile.pages.map {
+            it.copy(controls = deepCopyControls(it.controls))
+        })
+    }
+
+    private fun cancelLayoutChanges() {
+        val (name, saved) = editingStart ?: return
+        if (!GlobalSettings.editMode || name != layoutName) return
+        AlertDialog.Builder(this).setTitle("Discard layout changes?")
+            .setMessage("Restore the layout from the start of editing or your last Save. Other profiles stay as they are.")
+            .setPositiveButton("Discard changes") { _, _ ->
+                if (!GlobalSettings.editMode || name != layoutName) return@setPositiveButton
+                releaseOutputs(showFeedback = false)
+                if (!profileAutosaveBlocked) {
+                    saveControllerProfile(this, name, saved).onFailure {
+                        Toast.makeText(this, "Could not restore the saved layout. Editing is still open.", Toast.LENGTH_LONG).show()
+                        return@setPositiveButton
+                    }
+                }
+                GlobalSettings.editMode = false
+                editingStart = null
+                installProfile(name, saved)
+                btnEdit.text = "Edit"
+                updateEditUi(false)
+                switchToOrientation(orientationStore.readPlayOrientation(), saved.homePageId)
+                prepareFloatingControlsForPlay()
+            }
+            .setNegativeButton("Keep editing",null).show()
+    }
     private var hasEditsToKeepBeforeStarter = false
     private var transitionGestureConsumed = false
     private val bridgeInputResetListener: () -> Unit = { clearInputViewsForBridgeBoundary() }
@@ -268,6 +307,44 @@ class MainActivity : AppCompatActivity(), LayoutManager.LayoutCallback {
     private lateinit var btnAllControls: Button
     private var toolsDialog: ControllerToolsDialog? = null
     private var toolbarGesture = false
+    private var compactMenus: com.example.simplecontroller.ui.CompactMenus? = null
+    private fun applyMenuStyle(compact: Boolean) {
+        if (compact && compactMenus == null) {
+            compactMenus = com.example.simplecontroller.ui.CompactMenus(
+                this, ::showBridgeMenu, ::toggleCameraFollow, ::showAllControls,
+                { if (GlobalSettings.editMode) showControllerPageManager() else showPlayPages() },
+                { requestEditModeChange(!GlobalSettings.editMode) }, ::showAddPicker,
+                { layoutManager.showSaveDialog() }, { activateReleaseAll() }
+            ).also { it.onDrag = { releaseOutputs(showFeedback = false) } }
+        }
+        if (!compact) compactMenus = null
+        controlAreaRoot.compact(compactMenus, connectionStatusText)
+        updateToolbar()
+    }
+
+    private fun changeMenuStyle() {
+        syncDisplayedPageIntoProfile()
+        releaseOutputs(showFeedback = false)
+        val on = compactMenus == null
+        getSharedPreferences("compact_menus", MODE_PRIVATE).edit().putBoolean("enabled", on).apply()
+        applyMenuStyle(on)
+        switchToOrientation(activeLayoutOrientation, displayedPageId)
+        if (on) Toast.makeText(this, "Drag the dotted handle to move the bottom menu. Tap − to minimize. Drag either circle to move it.", Toast.LENGTH_LONG).show()
+    }
+    internal var centerOverride: Boolean? = null
+        private set
+    internal fun centersOnLift() = centerOverride ?: controls.allCenterByDefault()
+
+    internal fun setCenterMode(action: LiveCenter) {
+        val enabled = action.apply(centersOnLift())
+        centerOverride = enabled
+        canvas.children.filterIsInstance<ControlView>().forEach { it.applyCenterMode(enabled) }
+        Toast.makeText(this, if (enabled) "Auto-center on" else "Auto-center off", Toast.LENGTH_SHORT).show()
+    }
+
+    fun centerLeftStickBeforePress() {
+        canvas.children.filterIsInstance<ControlView>().forEach { it.stopLeftMovement() }
+    }
 
     /* ---------- main canvas ---------- */
     private lateinit var canvas: FrameLayout
@@ -371,6 +448,8 @@ class MainActivity : AppCompatActivity(), LayoutManager.LayoutCallback {
 
         // 6. Build the UI & observers
         setupUI()
+        val menuPrefs = getSharedPreferences("compact_menus", MODE_PRIVATE)
+        if (!menuPrefs.contains("enabled")) menuPrefs.edit().putBoolean("enabled", offerGameStarters).apply()
         configureControlArea()
         observeConnectionStatus()
 
@@ -396,6 +475,8 @@ class MainActivity : AppCompatActivity(), LayoutManager.LayoutCallback {
         switchToOrientation(startupPlayOrientation, controllerProfile.homePageId)
         
         // 9. Misc startup
+        NetworkClient.configurePicoDiscovery(
+            applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager, networkPrefs)
         loadNetworkSettings()
         NetworkClient.setLocalInputResetListener(bridgeInputResetListener)
         NetworkClient.initializeBridgeIntent(getSharedPreferences("bridge_connection_intent", MODE_PRIVATE))
@@ -639,7 +720,7 @@ class MainActivity : AppCompatActivity(), LayoutManager.LayoutCallback {
                 translationZ = dp(2).toFloat()
             }
         btnConnect = toolbarButton(R.string.toolbar_bridge, R.id.toolbarBridge, 4, ::showBridgeMenu)
-        btnCamera = toolbarButton(R.string.toolbar_camera, R.id.toolbarCamera, 56, ::togglePracticeCamera)
+        btnCamera = toolbarButton(R.string.toolbar_camera, R.id.toolbarCamera, 56, ::toggleCameraFollow)
         btnAllControls = toolbarButton(R.string.toolbar_tools, R.id.toolbarTools, 108, ::showAllControls)
 
         btnPageManager = uiBuilder.addCornerButton(
@@ -709,6 +790,7 @@ class MainActivity : AppCompatActivity(), LayoutManager.LayoutCallback {
             showProfileSwipeOptions()
         }
         switchSwipe.setOnLongClickListener { showProfileSwipeOptions(); true }
+        GlobalSettings.aimStartBoostPercent = controllerProfile.aimStartBoostPercent
         GlobalSettings.swipeMode = controllerProfile.swipeMode
         updateProfileSwipePresentation()
 
@@ -802,6 +884,11 @@ class MainActivity : AppCompatActivity(), LayoutManager.LayoutCallback {
         lifecycleScope.launch {
             NetworkClient.cameraFollowSnapshot.collectLatest { updatePlayerRoleIndicator() }
         }
+        lifecycleScope.launch {
+            UdpClient.cameraSettings.collectLatest {
+                if (NetworkClient.outputMode == NetworkClient.OutputMode.WINDOWS) updateToolbar()
+            }
+        }
 
         // Also observe error messages
         lifecycleScope.launch {
@@ -873,9 +960,16 @@ class MainActivity : AppCompatActivity(), LayoutManager.LayoutCallback {
             NetworkClient.OutputMode.LEGACY_CB -> "Legacy bridge"
         }
         val camera = NetworkClient.cameraFollowSnapshot.value
+        val settings = UdpClient.localCameraSettings()
+        val desktop = mode == NetworkClient.OutputMode.WINDOWS
+        val cameraSupported = mode == NetworkClient.OutputMode.PRACTICE || desktop
         val cameraStatus = when {
             GlobalSettings.editMode -> "Editing"
-            mode != NetworkClient.OutputMode.PRACTICE -> "Practice only"
+            !cameraSupported -> "Unavailable"
+            status != NetworkClient.ConnectionStatus.CONNECTED -> "Offline"
+            desktop && !settings.enabled -> "Off"
+            desktop && (settings.manualRightContact || settings.mouseSuppressed) -> "Paused"
+            desktop -> "On"
             !camera.requestedEnabled -> "Off"
             !camera.effectiveEnabled || camera.source in setOf(
                 com.example.simplecontroller.net.scx2.CameraFollowOutputSource.MACRO,
@@ -888,20 +982,29 @@ class MainActivity : AppCompatActivity(), LayoutManager.LayoutCallback {
         }
         update(btnConnect, R.string.toolbar_bridge, bridgeStatus)
         update(btnCamera, R.string.toolbar_camera, cameraStatus)
-        btnCamera.isEnabled = mode == NetworkClient.OutputMode.PRACTICE &&
+        btnCamera.isEnabled = cameraSupported &&
             status == NetworkClient.ConnectionStatus.CONNECTED && !GlobalSettings.editMode
-        toolsDialog?.showState(cameraStatus, btnCamera.isEnabled, UdpClient.localCameraSettings().strengthPercent.toInt(),
-            connectionStatusText.text.toString())
+        compactMenus?.update(bridgeStatus, cameraStatus, btnCamera.isEnabled,
+            connectionStatusText.text.toString(), GlobalSettings.editMode,
+            controllerProfile.pageName(displayedPageId).orEmpty())
+        toolsDialog?.showState(cameraStatus, btnCamera.isEnabled, settings.strengthPercent.toInt(),
+            connectionStatusText.text.toString(), desktop, cameraSupported)
     }
 
-    private fun togglePracticeCamera() {
-        if (NetworkClient.outputMode == NetworkClient.OutputMode.PRACTICE && btnCamera.isEnabled) UdpClient.toggleCameraFollow()
+    private fun toggleCameraFollow() {
+        if (!btnCamera.isEnabled || GlobalSettings.editMode ||
+            NetworkClient.connectionStatus.value != NetworkClient.ConnectionStatus.CONNECTED) return
+        when (NetworkClient.outputMode) {
+            NetworkClient.OutputMode.PRACTICE, NetworkClient.OutputMode.WINDOWS -> UdpClient.toggleCameraFollow()
+            else -> return
+        }
     }
 
     private fun showAllControls() {
         if (toolsDialog != null) return
         val edits = buildList<Pair<String, () -> Unit>> {
             add(getString(R.string.help_title) to ::showSupport)
+            add((if (compactMenus == null) "Use compact movable menus" else "Use classic menus") to ::changeMenuStyle)
             add((if (GlobalSettings.editMode) "Done editing" else "Edit layout") to { btnEdit.performClick() })
             add("Profiles · $layoutName" to { showProfilesWithInputReset() })
             if (!GlobalSettings.editMode) {
@@ -909,6 +1012,7 @@ class MainActivity : AppCompatActivity(), LayoutManager.LayoutCallback {
             }
             if (GlobalSettings.editMode) {
                 add("Save profile" to { btnSave.performClick() })
+                if (editingStart != null) add("Cancel layout changes" to ::cancelLayoutChanges)
                 add("Add control" to { fabAdd.performClick() })
                 add(btnPageManager.text.toString() to { btnPageManager.performClick() })
                 add(btnEditOrientation.text.toString() to { btnEditOrientation.performClick() })
@@ -917,9 +1021,13 @@ class MainActivity : AppCompatActivity(), LayoutManager.LayoutCallback {
             add("Floating controls" to {
                 if (GlobalSettings.editMode) floatingEditor.showManager() else floatingControls.showFinishList()
             })
+            add("Aim start boost · ${controllerProfile.aimStartBoostPercent}%" to ::showProfileAimBoost)
+            compactMenus?.let { menu ->
+                add("Reset floating menu positions" to { releaseOutputs(false); menu.restorePositions() })
+            }
             add("Toggle dark mode" to { ThemeManager.toggleDarkMode(this@MainActivity); recreate() })
         }
-        val panel = ControllerToolsDialog(this, ::togglePracticeCamera,
+        val panel = ControllerToolsDialog(this, ::toggleCameraFollow,
             { strength -> if (btnCamera.isEnabled) UdpClient.setCameraFollowStrength(strength.toFloat()) },
             { activateReleaseAll() }, ::showBridgeMenu,
             listOf(switchSnap, switchHold, switchTurbo, turboSpeedContainer, switchSwipe), edits)
@@ -992,9 +1100,19 @@ class MainActivity : AppCompatActivity(), LayoutManager.LayoutCallback {
             networkPrefs.getInt("receiverPort.${mode.name}", previousPort)
     }
 
+    /** null means manual. An invalid saved ID must never fall back to a previous host. */
+    private fun savedPicoId(mode: NetworkClient.OutputMode, port: Int): String? {
+        if (mode != NetworkClient.OutputMode.SCX2 || port != Scx2Codec.PORT) return null
+        return runCatching {
+            if (pairingPrefs.getBoolean("enabled", false)) pairingPrefs.getString("id", "").orEmpty() else null
+        }.getOrDefault("")
+    }
+
     private fun connectPicoFromMenu() {
         val (host, port) = savedEndpoint(NetworkClient.OutputMode.SCX2)
-        if (host.isBlank() || port !in 1..65535 || decodedSavedTriggerMode() == null) showConnectionSettingsDialog(NetworkClient.OutputMode.SCX2)
+        val picoId = savedPicoId(NetworkClient.OutputMode.SCX2, port)
+        if (!(picoId?.let(PhonePico::valid) ?: host.isNotBlank()) || port !in 1..65535 ||
+            decodedSavedTriggerMode() == null) showConnectionSettingsDialog(NetworkClient.OutputMode.SCX2)
         else startOutput(NetworkClient.OutputMode.SCX2, host, port, false, NetworkClient.PlayerRole.PLAYER1,
             savedTriggerMode())
     }
@@ -1066,7 +1184,8 @@ class MainActivity : AppCompatActivity(), LayoutManager.LayoutCallback {
 
         val savedMode = savedOutputMode()
         // Unknown or contradictory saved trigger choices cannot silently reconnect in another mode.
-        val mode = if (savedMode == NetworkClient.OutputMode.SCX2 && decodedSavedTriggerMode() == null)
+        val mode = if (savedMode == NetworkClient.OutputMode.SCX2 &&
+            (decodedSavedTriggerMode() == null || savedPicoId(savedMode, port)?.let(PhonePico::valid) == false))
             NetworkClient.OutputMode.PRACTICE else savedMode
         NetworkClient.setOutputMode(mode, savedTriggerMode())
 
@@ -1081,7 +1200,7 @@ class MainActivity : AppCompatActivity(), LayoutManager.LayoutCallback {
 
         // Set player role and update connection settings
         NetworkClient.setPlayerRole(playerRole)
-        NetworkClient.updateSettings(host, port, autoReconnect)
+        NetworkClient.updateSettings(host, port, autoReconnect, savedPicoId(mode, port))
 
         // Also initialize UdpClient with the same settings
         UdpClient.initialize(host, port)
@@ -1143,6 +1262,24 @@ class MainActivity : AppCompatActivity(), LayoutManager.LayoutCallback {
             radioPlayer2.isChecked = true
         }
 
+        val findPico = dialogView.findViewById<CheckBox>(R.id.checkboxPicoDiscovery)
+        val pairingSection = dialogView.findViewById<View>(R.id.picoPairingSection)
+        val editPicoId = dialogView.findViewById<EditText>(R.id.editPicoWifiId)
+        val hostLabel = dialogView.findViewById<View>(R.id.serverHostLabel)
+        findPico.isChecked = runCatching { pairingPrefs.getBoolean("enabled", false) }.getOrDefault(true)
+        editPicoId.setText(runCatching { pairingPrefs.getString("id", "") }.getOrNull().orEmpty())
+        fun offersDiscovery() = destinations.getOrNull(target.selectedItemPosition) == NetworkClient.OutputMode.SCX2 &&
+            editPort.text.toString().toIntOrNull() == Scx2Codec.PORT
+        fun showPicoFields() {
+            val paired = offersDiscovery() && findPico.isChecked
+            findPico.visibility = if (offersDiscovery()) View.VISIBLE else View.GONE
+            pairingSection.visibility = if (paired) View.VISIBLE else View.GONE
+            editHost.visibility = if (paired) View.GONE else View.VISIBLE
+            hostLabel.visibility = editHost.visibility
+        }
+        findPico.setOnCheckedChangeListener { _, _ -> showPicoFields() }
+        editPort.doAfterTextChanged { showPicoFields() }
+
         // Fill in current values
         fun fillEndpoint(mode: NetworkClient.OutputMode) {
             val (host, port) = savedEndpoint(mode)
@@ -1170,6 +1307,7 @@ class MainActivity : AppCompatActivity(), LayoutManager.LayoutCallback {
                     fillEndpoint(mode)
                     previousTarget = mode
                 }
+                showPicoFields()
             }
         }
 
@@ -1200,9 +1338,20 @@ class MainActivity : AppCompatActivity(), LayoutManager.LayoutCallback {
         connectionStyle.dialog(dialog)
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val mode = destinations[target.selectedItemPosition]
-            val host = editHost.text.toString().trim()
             val port = editPort.text.toString().toIntOrNull()
-            if (mode != NetworkClient.OutputMode.PRACTICE && host.isBlank()) {
+            val enabled = offersDiscovery() && findPico.isChecked
+            val picoId = if (enabled) PhonePico.normalize(editPicoId.text.toString()) else null
+            if (enabled && picoId == null) {
+                editPicoId.error = getString(R.string.ui_pico_invalid)
+                editPicoId.requestFocus()
+                return@setOnClickListener
+            }
+            val host = when {
+                !enabled -> editHost.text.toString().trim()
+                picoId == savedPicoId(mode, Scx2Codec.PORT) -> savedEndpoint(mode).first
+                else -> "" // Pair a new board without adopting a stale address.
+            }
+            if (mode != NetworkClient.OutputMode.PRACTICE && !enabled && host.isBlank()) {
                 editHost.error = "Enter the receiver's Wi-Fi address."
                 editHost.requestFocus()
                 return@setOnClickListener
@@ -1213,10 +1362,15 @@ class MainActivity : AppCompatActivity(), LayoutManager.LayoutCallback {
                 return@setOnClickListener
             }
             if (mode == NetworkClient.OutputMode.SCX2 &&
-                !com.example.simplecontroller.net.scx2.BridgeConnectionIntent.Endpoint(host, port ?: 0, triggerModes[pressure.selectedItemPosition]).valid) {
+                !com.example.simplecontroller.net.scx2.BridgeConnectionIntent.Endpoint(host, port ?: 0, triggerModes[pressure.selectedItemPosition], picoId).valid) {
                 editHost.error = "Enter a valid Pico network address without spaces."
                 editHost.requestFocus()
                 return@setOnClickListener
+            }
+            if (offersDiscovery()) {
+                val pairing = pairingPrefs.edit().putBoolean("enabled", enabled)
+                if (picoId != null) pairing.putString("id", picoId)
+                pairing.apply()
             }
             val player = if (radioPlayer1.isChecked) NetworkClient.PlayerRole.PLAYER1 else NetworkClient.PlayerRole.PLAYER2
             dialog.dismiss()
@@ -1250,7 +1404,7 @@ class MainActivity : AppCompatActivity(), LayoutManager.LayoutCallback {
         cancelTouchAimCalibration("Calibration stopped before changing connections.")
         NetworkClient.setOutputMode(mode, triggers)
         NetworkClient.setPlayerRole(playerRole)
-        NetworkClient.updateSettings(host, port, autoReconnect)
+        NetworkClient.updateSettings(host, port, autoReconnect, savedPicoId(mode, port))
         UdpClient.initialize(host, port)
         UdpClient.setConsoleBridgeEnabled(useLegacy)
         NetworkClient.start()
@@ -1357,6 +1511,7 @@ class MainActivity : AppCompatActivity(), LayoutManager.LayoutCallback {
             "Touch Aim",
             "Touch Aim (Game Mouse)",
             "Re-center Button",
+            "Auto-center toggle",
             "--- Layouts ---",
             "Xbox Controller Layout",
             "Player 1 Xbox Layout",
@@ -1379,13 +1534,14 @@ class MainActivity : AppCompatActivity(), LayoutManager.LayoutCallback {
                     5 -> layoutManager.createControl(ControlType.TOUCH_AIM)
                     6 -> layoutManager.createControl(ControlType.TOUCH_AIM, touchAimGameMouse = true)
                     7 -> layoutManager.createControl(ControlType.RECENTER)
-                    8 -> {} // This is just a divider item
-                    9 -> createXboxControllerLayout()
-                    10 -> createPlayer1XboxLayout()
-                    11 -> createPlayer2XboxLayout()
-                    12 -> floatingEditor.showRingMenu()
-                    13 -> floatingEditor.selectButtons()
-                    14 -> floatingEditor.showManager()
+                    8 -> layoutManager.createControl(ControlType.BUTTON, centerToggle = true)
+                    9 -> {} // Divider
+                    10 -> createXboxControllerLayout()
+                    11 -> createPlayer1XboxLayout()
+                    12 -> createPlayer2XboxLayout()
+                    13 -> floatingEditor.showRingMenu()
+                    14 -> floatingEditor.selectButtons()
+                    15 -> floatingEditor.showManager()
                 }
             }
             .create()
@@ -1425,8 +1581,8 @@ class MainActivity : AppCompatActivity(), LayoutManager.LayoutCallback {
         uiBuilder.updateViewsVisibility(globalSwitches, true)
 
         // Connection UI always visible
-        connectionStatusText.visibility = View.VISIBLE
-        btnConnect.visibility = View.VISIBLE
+        connectionStatusText.visibility = if (compactMenus == null) View.VISIBLE else View.GONE
+        btnConnect.visibility = connectionStatusText.visibility
         if (controllerProfile.safeControlArea) {
             // The header keeps fixed metrics; edit-only tools change visibility, never the plane.
             controlAreaRoot.updateEditorVisibility(editWidgets, edit)
@@ -1470,6 +1626,7 @@ class MainActivity : AppCompatActivity(), LayoutManager.LayoutCallback {
      */
     override fun onLayoutSaved(layoutName: String) {
         this.layoutName = layoutName
+        if (GlobalSettings.editMode) rememberBeforeEditing()
         profileAutosaveBlocked = false
     }
 
@@ -2026,13 +2183,16 @@ class MainActivity : AppCompatActivity(), LayoutManager.LayoutCallback {
         renderedCanvasWidth = 0f
         renderedCanvasHeight = 0f
         renderedControlGeometry = emptyMap()
+        centerOverride = null
         controllerProfile = profile
+        GlobalSettings.aimStartBoostPercent = profile.aimStartBoostPercent
         GlobalSettings.swipeMode = profile.swipeMode
         updateProfileSwipePresentation()
         pageSession = ControllerPageSession(profile.homePageId, profile.pages.map { it.id })
         displayedPageId = profile.homePageId
         editingPageId = profile.homePageId
         layoutName = name
+        if (GlobalSettings.editMode) rememberBeforeEditing()
         if (configureControlArea()) {
             switchToOrientation(activeLayoutOrientation, profile.homePageId)
         } else renderPage(profile.homePageId, safeToDetach = true)
@@ -2053,6 +2213,7 @@ class MainActivity : AppCompatActivity(), LayoutManager.LayoutCallback {
             controlAreaRoot.updateEditorVisibility(
                 listOf(btnSave, btnLoad, fabAdd, btnPageManager, orientationControlsRow), GlobalSettings.editMode)
         } else updateOrientationControlsPlacement()
+        applyMenuStyle(getSharedPreferences("compact_menus", MODE_PRIVATE).getBoolean("enabled",false))
         return changed
     }
 
@@ -2067,6 +2228,28 @@ class MainActivity : AppCompatActivity(), LayoutManager.LayoutCallback {
         switchSwipe.isChecked = mode != ProfileSwipeMode.OFF
         switchSwipe.text = "Swipe: $label ▾"
         switchSwipe.contentDescription = "Swipe mode: $label. Tap to choose for this profile."
+    }
+
+    private fun showProfileAimBoost() {
+        val choices = (0..20).map { if (it == 0) "Off" else "$it%" }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Small aim movements · $layoutName")
+            .setSingleChoiceItems(choices, controllerProfile.aimStartBoostPercent) { dialog, value ->
+                dialog.dismiss()
+                if (value == controllerProfile.aimStartBoostPercent) return@setSingleChoiceItems
+                hasEditsToKeepBeforeStarter = true
+                controllerProfile = controllerProfile.copy(aimStartBoostPercent = value)
+                GlobalSettings.aimStartBoostPercent = value
+                if (!profileAutosaveBlocked && !GlobalSettings.editMode) {
+                    saveControllerProfile(this, layoutName, controllerProfileForSave()).onFailure {
+                        Toast.makeText(this, "Could not save. Use Edit and Save profile to keep this setting.", Toast.LENGTH_LONG).show()
+                    }
+                } else {
+                    Toast.makeText(this, "Save this profile to keep the setting.", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun showProfileSwipeOptions() {
@@ -2175,6 +2358,7 @@ class MainActivity : AppCompatActivity(), LayoutManager.LayoutCallback {
         if (edit) {
             hasEditsToKeepBeforeStarter = true
             syncDisplayedPageIntoProfile()
+            rememberBeforeEditing()
             GlobalSettings.editMode = true
             releaseOutputs(showFeedback = false)
             pageSession.resetToHome()
@@ -2190,6 +2374,7 @@ class MainActivity : AppCompatActivity(), LayoutManager.LayoutCallback {
     }
 
     private fun finishLeavingEditMode() {
+        editingStart = null
         syncDisplayedPageIntoProfile()
         releaseOutputs(showFeedback = false)
         cancelTouchAimCalibration("Calibration stopped because Play Mode started.")

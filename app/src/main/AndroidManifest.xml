@@ -5,11 +5,15 @@
 
     <!-- Needed for sockets -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Limit paired DNS-SD to the active Wi-Fi network. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Needed for haptic feedback/vibration -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
     <application
         android:allowBackup="true"
+        android:fullBackupContent="@xml/bridge_backup_rules"
+        android:dataExtractionRules="@xml/bridge_extraction_rules"
         android:label="@string/app_name"
         android:theme="@style/Theme.SimpleController">
 

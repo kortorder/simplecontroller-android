@@ -1,3 +1,4 @@
-8432645cd0f22413a234ec22b93bac5a9536841f722ccf22b53da1058a0b10be  SimpleController-Android-0.21.0-preview6.apk
-c7edf5bc19a49961c6481fba1ee96c23874aa1cbbc5e4f9c916c87c26078e095  SimpleController-Android-0.21.0-preview6.bundle
-0cd2354190f642664810bbc886ed3cdd8d18b2ac341619a42ca424b89735102c  SimpleController-Android-source-0.21.0-preview6.zip
+e3dbbfc2230417023e74124d0fc65d185ec8ec3e3b45432ca485f44ff9ba7539  SimpleController-Android-0.25.0-preview11-source-manifest.json
+40dde53f87bc9f4d1ab5099ce2c6e47ec5fae1a21954f168140cb590694ee22e  SimpleController-Android-0.25.0-preview11-source.bundle
+fccf8e464e87246578174078ebd828fb1ebb41782a3b95004bfecb8a0198391c  SimpleController-Android-0.25.0-preview11-source.zip
+6a0b8b0739f4420375d4e57c03bd4b16f1e4d94f34e10027ff6a3b0c809abb3d  SimpleController-Android-0.25.0-preview11.apk

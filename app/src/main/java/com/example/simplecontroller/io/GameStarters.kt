@@ -8,7 +8,9 @@ internal enum class GameStarter(val asset: String, val title: Int, val descripti
     SHOOTER("shooter", R.string.starter_shooter, R.string.starter_shooter_description),
     RACING("racing", R.string.starter_racing, R.string.starter_racing_description),
     SPORTS("sports", R.string.starter_sports, R.string.starter_sports_description),
-    OPEN_WORLD("open_world", R.string.starter_open_world, R.string.starter_open_world_description)
+    OPEN_WORLD("open_world", R.string.starter_open_world, R.string.starter_open_world_description),
+    PALWORLD("palworld", R.string.starter_palworld, R.string.starter_palworld_description),
+    ONE_FINGER_DEMO("one_finger_demo", R.string.starter_one_finger_demo, R.string.starter_one_finger_demo_description)
 }
 
 internal object GameStarters {

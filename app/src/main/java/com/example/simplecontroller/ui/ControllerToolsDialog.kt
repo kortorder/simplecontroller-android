@@ -34,6 +34,7 @@ internal class ControllerToolsDialog(
         contentDescription = context.getString(R.string.toolbar_camera_strength)
     }
     private val strengthLabel = TextView(context)
+    private val cameraHelp = TextView(context)
     private val status = TextView(context)
     private lateinit var dialog: AlertDialog
     private fun dp(value: Int) = AppUiStyle.dp(context, value)
@@ -45,6 +46,7 @@ internal class ControllerToolsDialog(
         column.addView(camera)
         column.addView(strengthLabel)
         column.addView(strength)
+        column.addView(cameraHelp)
         strength.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
                 if (fromUser) setStrength(progress)
@@ -81,11 +83,19 @@ internal class ControllerToolsDialog(
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
     }
 
-    fun showState(cameraState: String, available: Boolean, percent: Int, readout: String) {
+    fun showState(cameraState: String, available: Boolean, percent: Int, readout: String,
+                  desktop: Boolean = false, supported: Boolean = true) {
         val cameraLabel = context.getString(R.string.toolbar_camera) + " · " + cameraState
         if (camera.text != cameraLabel) camera.text = cameraLabel
         camera.isEnabled = available
         strength.isEnabled = available
+        val help = when {
+            !supported -> "Camera Follow works in Practice and with the Windows or Mac receiver."
+            desktop -> "Your computer uses left-stick movement to turn the camera. Manual aiming takes priority. The slider saves the strength on this phone."
+            else -> ""
+        }
+        if (cameraHelp.text != help) cameraHelp.text = help
+        cameraHelp.visibility = if (help.isEmpty()) View.GONE else View.VISIBLE
         if (!strength.isPressed && strength.progress != percent) strength.progress = percent
         val label = "${context.getString(R.string.toolbar_camera_strength)}: $percent%"
         if (strengthLabel.text != label) strengthLabel.text = label

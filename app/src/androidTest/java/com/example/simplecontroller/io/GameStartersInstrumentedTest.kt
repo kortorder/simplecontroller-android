@@ -24,7 +24,10 @@ class GameStartersInstrumentedTest {
     }
 
     @Test fun bundledLayoutsLoadAsPlayableEditableProfilesAndSurviveRestart() = withFiles { context ->
-        assertEquals(4, GameStarter.entries.size)
+        assertEquals(
+            listOf("shooter", "racing", "sports", "open_world", "palworld", "one_finger_demo"),
+            GameStarter.entries.map { it.asset }
+        )
         for (starter in GameStarter.entries) {
             val title = context.getString(starter.title)
             val template = GameStarters.read(context, starter)

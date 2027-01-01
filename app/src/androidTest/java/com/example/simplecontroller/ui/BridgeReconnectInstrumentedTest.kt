@@ -31,8 +31,8 @@ class BridgeReconnectInstrumentedTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private fun main(action: () -> Unit) = instrumentation.runOnMainSync(action)
     private data class Received(val packet: Scx2Packet, val address: InetAddress, val port: Int)
-    private class Peer : AutoCloseable {
-        val socket = DatagramSocket(0, InetAddress.getByName("127.0.0.1")).apply { soTimeout = 100 }
+    private class Peer(port: Int = 0) : AutoCloseable {
+        val socket = DatagramSocket(port, InetAddress.getByName("127.0.0.1")).apply { soTimeout = 100 }
         val hello = LinkedBlockingQueue<Received>()
         val states = LinkedBlockingQueue<Received>()
         val boot = UUID.randomUUID()
@@ -118,6 +118,102 @@ class BridgeReconnectInstrumentedTest {
     }
     private fun displayedPage(activity: MainActivity): String = activity.javaClass.getDeclaredField("displayedPageId")
         .apply { isAccessible = true }.get(activity) as String
+
+    @Test fun pairedPicoLookupCancelsOnDisconnectAndReusesOnlyAnAcknowledgedLiveRoute() {
+        Peer(Scx2Codec.PORT).use { peer -> ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            val pairingId = "020A1B2C3D4E"
+            val finder = NetworkClient::class.java.getDeclaredField("picoDiscovery").apply { isAccessible = true }
+            val previous = finder.get(NetworkClient)
+            val prefs = instrumentation.targetContext.getSharedPreferences("network", Context.MODE_PRIVATE)
+            val oldHost = prefs.getString("serverHost", null)
+            val oldPico = prefs.getString("receiverHost.SCX2", null)
+            val lookups = LinkedBlockingQueue<String>()
+            val allowResult = java.util.concurrent.atomic.AtomicBoolean(false)
+            val binds = java.util.concurrent.atomic.AtomicInteger()
+            try {
+                scenario.onActivity {
+                    finder.set(NetworkClient, PicoFinder { id ->
+                        lookups.offer(id)
+                        while (!allowResult.get()) kotlinx.coroutines.delay(10)
+                        PicoWifiDiscovery.Match("127.0.0.1") { binds.incrementAndGet() }
+                    })
+                    NetworkClient.setOutputMode(NetworkClient.OutputMode.SCX2, BridgeTriggerMode.USB_BUTTONS)
+                    NetworkClient.updateSettings("", Scx2Codec.PORT, false, pairingId)
+                    NetworkClient.start()
+                }
+                assertEquals(pairingId, lookups.poll(3, TimeUnit.SECONDS))
+                assertEquals(NetworkClient.ConnectionStatus.CONNECTING, NetworkClient.connectionStatus.value)
+                main { NetworkClient.close() }
+                allowResult.set(true)
+                assertNull(peer.hello.poll(200, TimeUnit.MILLISECONDS))
+                assertEquals(0, binds.get())
+                assertFalse(NetworkClient.bridgeConnectionRequested)
+                main { NetworkClient.start() }
+                assertEquals(pairingId, lookups.poll(3, TimeUnit.SECONDS))
+                val hello = peer.nextHello()
+                awaitConnected()
+                assertEquals("127.0.0.1", prefs.getString("receiverHost.SCX2", null))
+                assertEquals(Scx2Revision.USB_BUTTONS, hello.packet.revision)
+                assertEquals(Scx2Output.NEUTRAL, peer.nextState(hello.packet.session).packet.output)
+                main { NetworkClient.releaseLocalOutput() }
+                val fresh = peer.nextHello(hello.packet.session)
+                awaitConnected()
+                assertTrue(lookups.isEmpty())
+                assertEquals(2, binds.get())
+                main { NetworkClient.appDidEnterBackground(); NetworkClient.appDidEnterForeground() }
+                assertEquals(pairingId, lookups.poll(3, TimeUnit.SECONDS))
+                val resumed = peer.nextHello(fresh.packet.session)
+                awaitConnected()
+                assertEquals(Scx2Output.NEUTRAL, peer.nextState(resumed.packet.session).packet.output)
+                assertEquals(3, binds.get())
+            } finally {
+                main {
+                    NetworkClient.close()
+                    finder.set(NetworkClient, previous)
+                    NetworkClient.setOutputMode(NetworkClient.OutputMode.PRACTICE)
+                    prefs.edit().putString("serverHost", oldHost).putString("receiverHost.SCX2", oldPico).commit()
+                }
+            }
+        } }
+    }
+
+    @Test fun coldStartRestoresOnlyFreshMatchingPicoRequestsAndHonorsPracticeAndDisconnect() = main {
+        val id = "020A1B2C3D4E"
+        val prefs = instrumentation.targetContext.getSharedPreferences("paired-cold-start-test", Context.MODE_PRIVATE)
+        fun resetReader() {
+            NetworkClient.close()
+            NetworkClient.javaClass.getDeclaredField("bridgePersistenceInitialized").apply { isAccessible = true }.setBoolean(NetworkClient, false)
+            NetworkClient.javaClass.getDeclaredField("bridgeIntentPreferences").apply { isAccessible = true }.set(NetworkClient, null)
+            NetworkClient.setOutputMode(NetworkClient.OutputMode.SCX2, BridgeTriggerMode.USB_BUTTONS)
+            NetworkClient.updateSettings("", Scx2Codec.PORT, false, id)
+        }
+        fun save(value: String?, age: Long = 0) {
+            prefs.edit().clear().putBoolean("requested", true).putString("host", "")
+                .putInt("port", Scx2Codec.PORT).putBoolean("pressure", false).putString("triggerMode", "USB_BUTTONS")
+                .putString("picoId", value).putLong("lastPresentMillis", System.currentTimeMillis() - age)
+                .putLong("lastPresentMonotonicMillis", SystemClock.elapsedRealtime() - age).commit()
+        }
+        try {
+            for (bad in listOf(null, "020A1B2C3D50", "not-an-id")) {
+                resetReader(); save(bad); NetworkClient.initializeBridgeIntent(prefs)
+                assertFalse(NetworkClient.bridgeConnectionRequested)
+            }
+            resetReader(); save(id, 300_000); NetworkClient.initializeBridgeIntent(prefs)
+            assertFalse(NetworkClient.bridgeConnectionRequested)
+            resetReader(); save(id); NetworkClient.setOutputMode(NetworkClient.OutputMode.PRACTICE)
+            NetworkClient.initializeBridgeIntent(prefs)
+            assertFalse(NetworkClient.bridgeConnectionRequested)
+            resetReader(); save(id); NetworkClient.initializeBridgeIntent(prefs)
+            assertTrue(NetworkClient.bridgeConnectionRequested)
+            assertEquals(Scx2Output.NEUTRAL, NetworkClient.localOutput.value.gamepad)
+            resetReader(); NetworkClient.initializeBridgeIntent(prefs)
+            assertFalse(NetworkClient.bridgeConnectionRequested)
+        } finally {
+            resetReader()
+            NetworkClient.setOutputMode(NetworkClient.OutputMode.PRACTICE)
+            prefs.edit().clear().commit()
+        }
+    }
 
     @Test fun pageChangesKeepLatestPageButDiscardMacroRetainedStickAndOldOwnership() {
         Peer().use { peer -> ActivityScenario.launch(MainActivity::class.java).use { scenario ->

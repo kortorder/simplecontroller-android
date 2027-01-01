@@ -28,7 +28,40 @@
             android:text="@string/ui_receiver_section"
             android:fontFamily="sans-serif-medium"
             android:letterSpacing="0.08" />
+        <CheckBox
+            android:id="@+id/checkboxPicoDiscovery"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/ui_find_pico"
+            android:visibility="gone" />
+        <LinearLayout
+            android:id="@+id/picoPairingSection"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:labelFor="@id/editPicoWifiId"
+                android:text="@string/ui_pico_wifi_id" />
+            <EditText
+                android:id="@+id/editPicoWifiId"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="textCapCharacters|textNoSuggestions"
+                android:importantForAutofill="no"
+                android:saveEnabled="false"
+                android:singleLine="true" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/ui_pico_help"
+                android:textColor="@color/ui_text_muted" />
+        </LinearLayout>
         <TextView
+            android:id="@+id/serverHostLabel"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:labelFor="@id/editServerHost"

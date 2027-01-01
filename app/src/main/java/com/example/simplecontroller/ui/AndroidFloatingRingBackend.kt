@@ -72,6 +72,7 @@ class AndroidFloatingRingBackend(
             output,tuning.sensitivity,tuning.invertY,tuning.stickProfile,tuning.mouseProfile,
             tuning.stickFullDisplacementPx,tuning.stickDeadzonePx,
             if(tuning.stickUsesTouchPosition) AimOriginMode.CONTROL_CENTER else AimOriginMode.INITIAL_TOUCH,
+            aimStartBoostPercent=GlobalSettings.aimStartBoostPercent,
             gameMouse=tuning.output==ButtonAimOutput.GAME_MOUSE
         ),allowRetainedTakeover=true).started
     }

@@ -1,5 +1,7 @@
 package com.example.simplecontroller.model
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -60,6 +62,7 @@ data class ButtonDirectionalSettings(
 @Serializable
 enum class PageAction { NONE, GO_TO, TOGGLE, RETURN, HOME }
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class Control(
     val id: String,
@@ -87,6 +90,19 @@ data class Control(
     var holdDurationMs: Long = 500,        // long-press threshold
     var autoTapEnabled: Boolean = false,
     var autoTapIntervalMs: Long = 100L,
+    /** Runtime latches, deadlines and tap counts are deliberately never serialized. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    var tapToHoldEnabled: Boolean = false,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    var doubleTapRepeatEnabled: Boolean = false,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    var tripleTapRepeatEnabled: Boolean = false,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    var centerLeftStickBeforePress: Boolean = false,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    var holdToLatchAimEnabled: Boolean = false,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    var holdFiresImmediately: Boolean = false,
     /** Opt-in circular button rendering; old profiles keep their existing rounded rectangle. */
     var circularButton: Boolean = false,
     /** A tap starts one finite payload run; only configuration is persisted. */
@@ -100,6 +116,12 @@ data class Control(
     /* Button Aim Surface (disabled by default for layout compatibility) */
     var buttonAimEnabled: Boolean = false,
     var buttonAimOutput: ButtonAimOutput = ButtonAimOutput.MOUSE,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    var buttonAimStickInputMapping: ButtonAimStickInputMapping = ButtonAimStickInputMapping.STANDARD,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    var buttonAimInvertX: Boolean = false,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    var buttonAimNitroPayload: String = "",
     var buttonAimPayloadTiming: ButtonAimPayloadTiming = ButtonAimPayloadTiming.IMMEDIATE,
     var buttonAimCancelOnBoundaryExit: Boolean = false,
     var buttonAimRearmOnBoundaryReturn: Boolean = false,
@@ -190,6 +212,9 @@ data class Control(
     var stickPlusMode: Boolean = false,
     /** Repeats only selected Stick+ digital actions; null preserves sustained behavior. */
     var stickPlusRepeatIntervalMilliseconds: Int? = null,
+    /** Optional inward travel before a finite Stick+ tap can be triggered again. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    var stickPlusEdgeRearmHysteresis: Float? = null,
 
     /* Analog threshold mode (for non-directional sticks) */
     /**

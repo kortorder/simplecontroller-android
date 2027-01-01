@@ -23,7 +23,10 @@ data class AimOutputConfig(
     val originMode: AimOriginMode,
     val sendNeutralOnBegin: Boolean = false,
     val gameMouse: Boolean = false,
-    val excludeFromCameraFollow: Boolean = false
+    val excludeFromCameraFollow: Boolean = false,
+    val verticalToHorizontal: Boolean = false,
+    val invertX: Boolean = false,
+    val aimStartBoostPercent: Int = 0
 )
 
 internal class DeliberateSwipeTracker(private val touchSlopPx: Float) {
@@ -504,12 +507,15 @@ class AimOutputSession(
             AimOriginMode.CONTROL_CENTER -> {
                 val (width, height) = controlSize()
                 if (width <= 0f || height <= 0f) return
-                ((x - boundaryOffsetX - width / 2f) / (width / 2f)).coerceIn(-1f, 1f) to
-                    ((y - boundaryOffsetY - height / 2f) / (height / 2f)).coerceIn(-1f, 1f)
+                val vertical = ((y - boundaryOffsetY - height / 2f) / (height / 2f)).coerceIn(-1f, 1f)
+                if (activeConfig.verticalToHorizontal) vertical to 0f
+                else ((x - boundaryOffsetX - width / 2f) / (width / 2f)).coerceIn(-1f, 1f) to vertical
             }
-            AimOriginMode.INITIAL_TOUCH -> radialDisplacement(
-                activeConfig, x - boundaryOffsetX - originX, y - boundaryOffsetY - originY
-            )
+            AimOriginMode.INITIAL_TOUCH -> {
+                val vertical = y - boundaryOffsetY - originY
+                if (activeConfig.verticalToHorizontal) radialDisplacement(activeConfig, vertical, 0f)
+                else radialDisplacement(activeConfig, x - boundaryOffsetX - originX, vertical)
+            }
         }
 
         val sensitivity = activeConfig.sensitivity.coerceAtLeast(0f)
@@ -521,8 +527,11 @@ class AimOutputSession(
             ButtonAimStickProfile.RADIAL_RESPONSE_CURVE ->
                 StickResponseCurve.applyRadial(rawX, rawY, sensitivity)
         }
-        lastStickX = mappedX.coerceIn(-1f, 1f)
-        lastStickY = (if (activeConfig.invertY) -mappedY else mappedY).coerceIn(-1f, 1f)
+        val (outputX, outputY) = if (activeConfig.output == TouchAimOutput.RIGHT_STICK &&
+            activeConfig.aimStartBoostPercent > 0
+        ) boostAimStart(mappedX, mappedY, activeConfig.aimStartBoostPercent) else mappedX to mappedY
+        lastStickX = (if (activeConfig.invertX) -outputX else outputX).coerceIn(-1f, 1f)
+        lastStickY = (if (activeConfig.invertY) -outputY else outputY).coerceIn(-1f, 1f)
         ManualStickArbiter.send(stickName, ownerToken, lastStickX, lastStickY, config?.excludeFromCameraFollow == true)
         startStickResend()
     }

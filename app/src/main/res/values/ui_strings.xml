@@ -12,4 +12,8 @@
     <string name="ui_player_one">Player 1</string>
     <string name="ui_player_two">Player 2</string>
     <string name="ui_reconnect">Reconnect automatically</string>
+    <string name="ui_find_pico">Find my Pico automatically</string>
+    <string name="ui_pico_wifi_id">Phone Pico Wi-Fi ID</string>
+    <string name="ui_pico_help">Enter the phone Pico’s Wi-Fi MAC address from your router. Use 12 letters and numbers, with optional colons or hyphens. Requires discovery firmware and a trusted Wi-Fi network. To type an IP address instead, turn this option off.</string>
+    <string name="ui_pico_invalid">Check the phone Pico’s Wi-Fi ID. Use 12 digits from 0 to 9 or letters A to F, optionally grouped in pairs with colons or hyphens.</string>
 </resources>

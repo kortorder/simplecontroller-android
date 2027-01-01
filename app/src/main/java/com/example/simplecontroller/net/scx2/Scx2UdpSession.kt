@@ -18,7 +18,8 @@ class Scx2UdpSession(
     private val revision: Scx2Revision, private val dispatch: (() -> Unit) -> Unit,
     private val onStatus: (Scx2ClientMachine.Phase, Scx2ClientMachine.Failure?) -> Unit,
     private val sessionId: UUID = UUID.randomUUID(),
-    private val waitForAvailability: Boolean = false
+    private val waitForAvailability: Boolean = false,
+    private val bindSocket: ((DatagramSocket) -> Unit)? = null
 ) {
     private data class Submission(val output: Scx2Output, val completion: (Boolean) -> Unit)
     private val submissions = ArrayBlockingQueue<Submission>(128)
@@ -71,7 +72,11 @@ class Scx2UdpSession(
             report()
             val address = InetAddress.getByName(host)
             if (stopped.get()) return
-            socket = DatagramSocket().apply { connect(address, this@Scx2UdpSession.port); soTimeout = 5 }
+            socket = DatagramSocket()
+            bindSocket?.invoke(socket)
+            if (stopped.get()) return
+            socket.connect(address, port)
+            socket.soTimeout = 5
             send(machine.socketReady(now())); report()
             while (!stopped.get() && machine.phase != Scx2ClientMachine.Phase.STOPPED) {
                 if (overloaded.get()) {

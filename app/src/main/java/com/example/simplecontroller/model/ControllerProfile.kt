@@ -1,5 +1,7 @@
 package com.example.simplecontroller.model
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import java.util.UUID
 import java.util.Locale
@@ -18,7 +20,8 @@ const val PAYLOAD_MODIFIERS_CONTROLLER_PROFILE_FORMAT_VERSION = 14
 const val REPEAT_PAYLOAD_CONTROLLER_PROFILE_FORMAT_VERSION = 15
 const val DELAY_PAYLOAD_CONTROLLER_PROFILE_FORMAT_VERSION = 16
 const val RELEASE_PAYLOAD_CONTROLLER_PROFILE_FORMAT_VERSION = 17
-const val MAX_SUPPORTED_CONTROLLER_PROFILE_FORMAT_VERSION = RELEASE_PAYLOAD_CONTROLLER_PROFILE_FORMAT_VERSION
+const val INTERACTIVE_CONTROLLER_PROFILE_FORMAT_VERSION = 18
+const val MAX_SUPPORTED_CONTROLLER_PROFILE_FORMAT_VERSION = INTERACTIVE_CONTROLLER_PROFILE_FORMAT_VERSION
 
 @Serializable
 enum class ProfileSwipeMode { OFF, BUTTONS, CONTROLS }
@@ -33,6 +36,7 @@ data class ControllerPage(
     val floatingZones: List<FloatingZone> = emptyList()
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class ControllerProfile(
     val formatVersion: Int = CONTROLLER_PROFILE_FORMAT_VERSION,
@@ -40,11 +44,23 @@ data class ControllerProfile(
     val pages: List<ControllerPage> = emptyList(),
     val swipeMode: ProfileSwipeMode = ProfileSwipeMode.OFF,
     /** Opt-in coordinate plane excluding app chrome and system bars. Legacy profiles stay unchanged. */
-    val safeControlArea: Boolean = false
+    val safeControlArea: Boolean = false,
+    /** Boost only small right-stick aim motion in this profile. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val aimStartBoostPercent: Int = 0
 )
 
 /** Keep legacy-only files readable by earlier apps; new mouse controls require an aware reader. */
+fun ControllerProfile.hasInteractiveSettings(): Boolean = aimStartBoostPercent != 0 || pages.any { page ->
+    page.controls.any {
+        it.stickPlusEdgeRearmHysteresis != null || it.usesButtonTapGestures || it.holdToLatchAimEnabled || it.centerLeftStickBeforePress ||
+            it.buttonAimStickInputMapping != ButtonAimStickInputMapping.STANDARD || it.buttonAimInvertX ||
+            it.buttonAimNitroPayload.isNotEmpty() || it.hasCenterAction()
+    }
+}
+
 fun ControllerProfile.requiredFormatVersion(): Int = when {
+    hasInteractiveSettings() -> INTERACTIVE_CONTROLLER_PROFILE_FORMAT_VERSION
     pages.any { page -> page.controls.any { control ->
         control.macroModeEnabled || control.actionPayloads().any(PayloadModifiers::hasReleaseModifiers)
     } || page.floatingZones.any { it.ring?.actionPayloads()?.any(PayloadModifiers::hasReleaseModifiers) == true } } ->
@@ -213,5 +229,6 @@ fun pageActionNeedsTarget(action: PageAction): Boolean =
 /** Defense in depth: typed page actions must never escape through any receiver transport. */
 fun isPageTransportCommand(value: String): Boolean {
     val command = value.uppercase(Locale.ROOT)
+    if (command.contains("AUTO_CENTER")) return true
     return Regex("(?:^|[^A-Z0-9_])PAGE_[A-Z0-9_]*").containsMatchIn(command)
 }

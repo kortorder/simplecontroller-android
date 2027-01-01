@@ -1,6 +1,7 @@
 package com.example.simplecontroller.net
 
 import android.content.SharedPreferences
+import android.net.ConnectivityManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -38,6 +39,17 @@ object NetworkClient {
     val bridgeConnectionRequested: Boolean get() = outputMode == OutputMode.SCX2 && bridgeIntent.active
     private var bridgeIntentPreferences: SharedPreferences? = null
     private var bridgePersistenceInitialized = false
+    private var picoDiscovery: PicoFinder? = null
+    private var networkPreferences: SharedPreferences? = null
+    private var selectedPicoId: String? = null
+    private var lookupJob: Job? = null
+    private var readyPico: PicoWifiDiscovery.Match? = null
+
+    fun configurePicoDiscovery(manager: ConnectivityManager, preferences: SharedPreferences) {
+        picoDiscovery = PicoWifiDiscovery(manager)
+        networkPreferences = preferences
+    }
+
     private var bridgeRetry: Runnable? = null
     private var localInputResetListener: (() -> Unit)? = null
     private val bridgeHeartbeat = object : Runnable {
@@ -64,11 +76,11 @@ object NetworkClient {
                 BridgeConnectionIntent.Endpoint(preferences.getString("host", "").orEmpty(),
                     preferences.getInt("port", 0),
                     BridgeTriggerMode.decode(preferences.getString("triggerMode", null), preferences.getBoolean("pressure", false))
-                        ?: error("Invalid trigger mode")),
+                        ?: error("Invalid trigger mode"), preferences.getString("picoId", null)),
                 preferences.getLong("lastPresentMillis", -1), preferences.getLong("lastPresentMonotonicMillis", -1)) else null
         }.getOrNull()
         if (outputMode == OutputMode.SCX2 && saved?.endpoint ==
-            BridgeConnectionIntent.Endpoint(hostAddress, portNumber, triggerMode)) {
+            BridgeConnectionIntent.Endpoint(hostAddress, portNumber, triggerMode, selectedPicoId)) {
             bridgeIntent.restore(saved, System.currentTimeMillis(), SystemClock.elapsedRealtime())
         }
         if (preferences.contains("requested") && !bridgeIntent.active) persistBridgeIntent()
@@ -83,6 +95,7 @@ object NetworkClient {
             .putString("host", snapshot.endpoint.host).putInt("port", snapshot.endpoint.port)
             .putBoolean("pressure", snapshot.endpoint.pressure)
             .putString("triggerMode", snapshot.endpoint.triggerMode.name)
+            .putString("picoId", snapshot.endpoint.picoId)
             .putLong("lastPresentMillis", snapshot.lastPresentMillis)
             .putLong("lastPresentMonotonicMillis", snapshot.lastPresentMonotonicMillis).commit()
     }
@@ -112,6 +125,9 @@ object NetworkClient {
 
     private fun retireLocalSession() {
         routeGeneration++
+        lookupJob?.cancel()
+        lookupJob = null
+        readyPico = null
         bridgeRetry?.let(localHandler::removeCallbacks); bridgeRetry = null
         scx2Session?.stop(); scx2Session = null
     }
@@ -122,15 +138,15 @@ object NetworkClient {
         localInputResetListener?.invoke()
     }
 
-    private fun scheduleBridgeRecovery(delayMillis: Long) {
-        if (!bridgeIntent.mayConnect || outputMode != OutputMode.SCX2 || bridgeRetry != null) return
+    private fun scheduleBridgeRecovery(delayMillis: Long, live: PicoWifiDiscovery.Match? = null) {
+        if (!bridgeIntent.mayConnect || outputMode != OutputMode.SCX2 || bridgeRetry != null || lookupJob != null) return
         val generation = routeGeneration
         val endpoint = bridgeIntent.endpoint
         _connectionStatus.value = ConnectionStatus.CONNECTING
         bridgeRetry = Runnable {
             bridgeRetry = null
             if (generation == routeGeneration && bridgeIntent.mayConnect &&
-                bridgeIntent.endpoint == endpoint && outputMode == OutputMode.SCX2) startLocal(automatic = true)
+                bridgeIntent.endpoint == endpoint && outputMode == OutputMode.SCX2) startLocal(automatic = true, live = live)
         }.also { localHandler.postDelayed(it, delayMillis) }
     }
 
@@ -188,6 +204,7 @@ object NetworkClient {
         if (outputMode == mode && triggerMode == triggers) return
         close()
         UdpClient.close()
+        if (mode != OutputMode.SCX2) selectedPicoId = null
         outputMode = mode
         UdpClient.resetPCProtectionForDestination()
         triggerMode = triggers
@@ -215,20 +232,21 @@ object NetworkClient {
         if (outputMode == OutputMode.SCX2) {
             // A connecting session has never accepted input. Keep its original handshake deadline
             // across rapid page changes instead of restarting the timeout for each selection.
+            val live = readyPico
             if (_connectionStatus.value == ConnectionStatus.CONNECTED) {
                 retireLocalSession()
                 _connectionStatus.value = ConnectionStatus.CONNECTING
             }
             clearBridgeInputs()
-            if (bridgeIntent.mayConnect && scx2Session == null) scheduleBridgeRecovery(0)
+            if (bridgeIntent.mayConnect && scx2Session == null) scheduleBridgeRecovery(0, live)
             if (!bridgeIntent.active) _connectionStatus.value = ConnectionStatus.DISCONNECTED
         } else resetLocalOutput()
     }
 
-    private fun startLocal(automatic: Boolean = false) {
+    private fun startLocal(automatic: Boolean = false, live: PicoWifiDiscovery.Match? = null) {
         retireLocalSession()
         val generation = routeGeneration
-        _lastErrorMessage.value = null
+        if (!automatic || selectedPicoId == null) _lastErrorMessage.value = null
         if (outputMode == OutputMode.PRACTICE) {
             resetLocalOutput()
             _connectionStatus.value = ConnectionStatus.CONNECTED
@@ -239,8 +257,41 @@ object NetworkClient {
         if (!bridgeIntent.mayConnect) return
         _connectionStatus.value = ConnectionStatus.CONNECTING
         clearBridgeInputs()
+        val id = endpoint.picoId
+        if (id == null) {
+            openBridgeSession(endpoint, generation, automatic, null)
+        } else if (live != null && live.host == endpoint.host) {
+            // A page or profile change restarts the neutral handshake immediately.
+            openBridgeSession(endpoint, generation, automatic, live)
+        } else {
+            val finder = picoDiscovery
+            lookupJob = scope.launch {
+                val match = try {
+                    finder?.find(id)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+                ensureActive()
+                localHandler.post {
+                    if (generation != routeGeneration || outputMode != OutputMode.SCX2 ||
+                        !bridgeIntent.mayConnect || bridgeIntent.endpoint != endpoint) return@post
+                    lookupJob = null
+                    if (match == null) {
+                        _lastErrorMessage.value = "Still looking for your phone Pico. Check its power, Wi-Fi ID and discovery firmware."
+                        scheduleBridgeRecovery(bridgeIntent.retryDelayMillis())
+                    } else openBridgeSession(endpoint, generation, automatic, match)
+                }
+            }
+        }
+    }
+
+    private fun openBridgeSession(endpoint: BridgeConnectionIntent.Endpoint, generation: Long,
+                                  automatic: Boolean, match: PicoWifiDiscovery.Match?) {
+        check((endpoint.picoId == null) == (match == null))
         val revision = endpoint.triggerMode.revision
-        scx2Session = Scx2UdpSession(endpoint.host, endpoint.port, revision,
+        scx2Session = Scx2UdpSession(match?.host ?: endpoint.host, endpoint.port, revision,
             { action -> localHandler.post { action() } }, { phase, failure ->
                 if (routeGeneration == generation && outputMode == OutputMode.SCX2 && bridgeIntent.mayConnect) {
                     when (phase) {
@@ -249,6 +300,18 @@ object NetworkClient {
                         Scx2ClientMachine.Phase.READY -> {
                             // A touch that began while disabled must never acquire the fresh session.
                             clearBridgeInputs()
+                            if (match != null) {
+                                if (!bridgeIntent.confirmPico(endpoint, match.host)) {
+                                    retireLocalSession()
+                                    scheduleBridgeRecovery(bridgeIntent.retryDelayMillis())
+                                    return@Scx2UdpSession
+                                }
+                                readyPico = match
+                                hostAddress = match.host
+                                networkPreferences?.edit()?.putString("serverHost", match.host)
+                                    ?.putString("receiverHost.SCX2", match.host)?.apply()
+                                persistBridgeIntent()
+                            }
                             bridgeIntent.ready()
                             _lastErrorMessage.value = null
                             _connectionStatus.value = ConnectionStatus.CONNECTED
@@ -274,7 +337,7 @@ object NetworkClient {
                         Scx2ClientMachine.Phase.IDLE -> Unit
                     }
                 }
-            }, waitForAvailability = automatic).also { it.start() }
+            }, waitForAvailability = automatic, bindSocket = match?.bind).also { it.start() }
     }
 
     /** Scoped state arrives synchronously after ownership resolution, before either UDP queue. */
@@ -399,13 +462,14 @@ object NetworkClient {
     }
 
     /** Update connection settings */
-    fun updateSettings(host: String, port: Int, autoReconnectEnabled: Boolean) {
+    fun updateSettings(host: String, port: Int, autoReconnectEnabled: Boolean, picoId: String? = null) {
         if (localOutputSelected) {
-            if (outputMode == OutputMode.SCX2 && !BridgeConnectionIntent.Endpoint(host, port, triggerMode).valid) {
+            if (outputMode == OutputMode.SCX2 && !BridgeConnectionIntent.Endpoint(host, port, triggerMode, picoId).valid) {
                 _lastErrorMessage.value = "Enter a valid Pico network address and port from 1 to 65535."
                 return
             }
-            if (host != hostAddress || port != portNumber) close()
+            if (host != hostAddress || port != portNumber || picoId != selectedPicoId) close()
+            selectedPicoId = picoId
             hostAddress = host; portNumber = port; autoReconnect = false
             return
         }
@@ -447,7 +511,7 @@ object NetworkClient {
     fun start() {
         if (localOutputSelected) {
             if (outputMode == OutputMode.SCX2) {
-                val endpoint = BridgeConnectionIntent.Endpoint(hostAddress, portNumber, triggerMode)
+                val endpoint = BridgeConnectionIntent.Endpoint(hostAddress, portNumber, triggerMode, selectedPicoId)
                 if (!bridgeIntent.connect(endpoint, System.currentTimeMillis(), SystemClock.elapsedRealtime())) {
                     _lastErrorMessage.value = "Enter a valid Pico network address and port from 1 to 65535."
                     return
@@ -456,7 +520,7 @@ object NetworkClient {
                 localHandler.removeCallbacks(bridgeHeartbeat); localHandler.post(bridgeHeartbeat)
             }
             if (_connectionStatus.value != ConnectionStatus.CONNECTED && _connectionStatus.value != ConnectionStatus.CONNECTING) startLocal()
-            else if (outputMode == OutputMode.SCX2 && scx2Session == null) startLocal()
+            else if (outputMode == OutputMode.SCX2 && scx2Session == null && lookupJob == null) startLocal()
             return
         }
         val generation = routeGeneration
@@ -757,6 +821,7 @@ object NetworkClient {
         retireLocalSession()
         if (outputMode == OutputMode.SCX2) {
             _connectionStatus.value = ConnectionStatus.DISCONNECTED
+            _lastErrorMessage.value = null
             clearBridgeInputs()
         } else resetLocalOutput()
         UdpClient.invalidatePhoneCapability()

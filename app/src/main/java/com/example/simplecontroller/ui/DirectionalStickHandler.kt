@@ -5,10 +5,11 @@ import android.os.Looper
 import android.util.Log
 import android.view.MotionEvent
 import com.example.simplecontroller.model.Control
+import com.example.simplecontroller.model.LiveCenter
+import com.example.simplecontroller.model.CenterEdges
 import com.example.simplecontroller.model.ControlType
-import com.example.simplecontroller.model.StickDirection
-import com.example.simplecontroller.model.directionalPayload
-import com.example.simplecontroller.model.directionalStage
+import com.example.simplecontroller.model.directionalPayloadAt
+import com.example.simplecontroller.model.StickEdgeSelection
 import com.example.simplecontroller.net.UdpClient
 import com.example.simplecontroller.net.PhoneOutputScope
 import kotlin.math.abs
@@ -23,6 +24,9 @@ class DirectionalStickHandler(
     payloadExecutor: ButtonAimPayloadExecutor,
     private val scopeProvider: () -> PhoneOutputScope? = { null }
 ) {
+    var onCenterAction: (LiveCenter) -> Unit = {}
+    private val centerEdges = CenterEdges()
+    private val edgeSelection = StickEdgeSelection()
     private val executor = payloadExecutor
     fun hasRuntimeState(): Boolean = commandState.hasRuntimeState() || executor.activeLeaseCount() > 0 || continuousDirectional != null
     private val commandState = DirectionalCommandStateController(payloadExecutor, uiHandler?.let(::HandlerButtonAimPayloadScheduler)) { reason ->
@@ -77,13 +81,15 @@ class DirectionalStickHandler(
         lastStickY = y
 
         if (action == MotionEvent.ACTION_CANCEL) {
+            edgeSelection.reset()
+            centerEdges.reset()
             commandState.clear()
             return
         }
         val interval = model.stickPlusRepeatIntervalMilliseconds.takeIf {
             model.stickPlusMode && !model.directionalMode
         }
-        commandState.reconcile(desiredPayloads(x, y), interval, stageKeys(x, y))
+        updateSelection(x, y, action, interval)
     }
 
     /**
@@ -107,50 +113,27 @@ class DirectionalStickHandler(
         // implicit analog position; analogX/Y remain in the signature for existing callers.
 
         if (action == MotionEvent.ACTION_CANCEL) {
+            edgeSelection.reset()
+            centerEdges.reset()
             commandState.clear()
             return
         }
-        commandState.reconcile(desiredPayloads(x, y))
+        updateSelection(x, y, action, null)
     }
 
-    private fun desiredPayloads(x: Float, y: Float): Map<DirectionalCommandSlot, String> {
+    private fun updateSelection(x: Float, y: Float, action: Int, interval: Int?) {
+        val selected = edgeSelection.select(model, x, y)
+        if (action != MotionEvent.ACTION_UP) centerEdges.update(model, x, y, selected, onCenterAction)
         val desired = linkedMapOf<DirectionalCommandSlot, String>()
-        val absX = abs(x)
-        val absY = abs(y)
-
-        if (y < -DIRECTION_DEAD_ZONE) {
-            desired[DirectionalCommandSlot.UP] = model.directionalPayload(
-                StickDirection.UP, absY
-            )
-        } else if (y > DIRECTION_DEAD_ZONE) {
-            desired[DirectionalCommandSlot.DOWN] = model.directionalPayload(
-                StickDirection.DOWN, absY
-            )
-        }
-
-        if (x < -DIRECTION_DEAD_ZONE) {
-            desired[DirectionalCommandSlot.LEFT] = model.directionalPayload(
-                StickDirection.LEFT, absX
-            )
-        } else if (x > DIRECTION_DEAD_ZONE) {
-            desired[DirectionalCommandSlot.RIGHT] = model.directionalPayload(
-                StickDirection.RIGHT, absX
-            )
-        }
-
-        return desired
-    }
-
-    private fun stageKeys(x: Float, y: Float): Map<DirectionalCommandSlot, String> {
         val stages = linkedMapOf<DirectionalCommandSlot, String>()
-        fun add(slot: DirectionalCommandSlot, direction: StickDirection, amount: Float) {
-            stages[slot] = model.directionalStage(direction, amount).name
+        for ((direction, stage) in selected) {
+            val command = model.directionalPayloadAt(direction, stage)
+            if (LiveCenter.parse(command) != null) continue
+            val slot = DirectionalCommandSlot.valueOf(direction.name)
+            desired[slot] = command
+            stages[slot] = stage.name
         }
-        if (y < -DIRECTION_DEAD_ZONE) add(DirectionalCommandSlot.UP, StickDirection.UP, abs(y))
-        else if (y > DIRECTION_DEAD_ZONE) add(DirectionalCommandSlot.DOWN, StickDirection.DOWN, abs(y))
-        if (x < -DIRECTION_DEAD_ZONE) add(DirectionalCommandSlot.LEFT, StickDirection.LEFT, abs(x))
-        else if (x > DIRECTION_DEAD_ZONE) add(DirectionalCommandSlot.RIGHT, StickDirection.RIGHT, abs(x))
-        return stages
+        commandState.reconcile(desired, interval, stages, distinguishStages = model.stickPlusEdgeRearmHysteresis != null)
     }
 
     /**
@@ -311,6 +294,8 @@ class DirectionalStickHandler(
      * Stop any continuous directional commands being sent
      */
     fun stopDirectionalCommands(centerOutput: Boolean = true, natural: Boolean = false) {
+        centerEdges.reset()
+        edgeSelection.reset()
         commandState.clear(natural)
         continuousDirectional?.let { uiHandler?.removeCallbacks(it) }
         continuousDirectional = null
@@ -344,7 +329,4 @@ class DirectionalStickHandler(
         useUdp = enabled
     }
 
-    private companion object {
-        const val DIRECTION_DEAD_ZONE = 0.1f
-    }
 }

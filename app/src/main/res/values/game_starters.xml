@@ -10,6 +10,10 @@
     <string name="starter_sports_description">Move, pass, shoot and sprint.</string>
     <string name="starter_open_world">Open World</string>
     <string name="starter_open_world_description">Move, look around, interact and jump.</string>
+    <string name="starter_palworld">Palworld</string>
+    <string name="starter_palworld_description">Explore, catch Pals and open All keys for menus.</string>
+    <string name="starter_one_finger_demo">One-finger demo</string>
+    <string name="starter_one_finger_demo_description">Try aim lock, repeated taps and the Drive + Brake pad.</string>
     <string name="starter_opened">%1$s is ready. Find it again in Profiles.</string>
     <string name="starter_open_failed">Could not open the starter layout. You can try again.</string>
     <string name="starter_save_needed">Save your current layout under a new name before choosing a starter.</string>

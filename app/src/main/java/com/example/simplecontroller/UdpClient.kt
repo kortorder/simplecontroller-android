@@ -365,13 +365,19 @@ object UdpClient {
     private val mouseCameraFollowOwners = mutableSetOf<Any>()
     data class LocalCameraSettings(val enabled: Boolean, val strengthPercent: Double,
                                    val manualRightContact: Boolean, val mouseSuppressed: Boolean)
-    internal fun localCameraSettings(): LocalCameraSettings = synchronized(cameraFollowStateLock) {
-        LocalCameraSettings(cameraFollowEnabled, cameraFollowStrength.toDouble(),
+    // The PC performs camera motion itself. Publish the phone's actual command
+    // state for both menus even when no Practice simulation is running.
+    private val _cameraSettings = MutableStateFlow(LocalCameraSettings(false, 100.0, false, false))
+    internal val cameraSettings = _cameraSettings.asStateFlow()
+    internal fun localCameraSettings() = _cameraSettings.value
+    private fun publishCameraSettingsLocked() {
+        _cameraSettings.value = LocalCameraSettings(cameraFollowEnabled, cameraFollowStrength.toDouble(),
             manualRightStickOwners.isNotEmpty(), mouseCameraFollowOwners.isNotEmpty())
     }
     internal fun clearLocalCameraInputs() = synchronized(cameraFollowStateLock) {
         cameraFollowEnabled = false
         manualRightStickOwners.clear(); mouseCameraFollowOwners.clear()
+        publishCameraSettingsLocked()
     }
 
     private fun cameraFollowEffective() = cameraFollowEnabled && manualRightStickOwners.isEmpty() && mouseCameraFollowOwners.isEmpty()
@@ -388,6 +394,7 @@ object UdpClient {
         val change = synchronized(cameraFollowStateLock) {
             val before = cameraFollowEffective()
             if (active) mouseCameraFollowOwners.add(owner) else mouseCameraFollowOwners.remove(owner)
+            publishCameraSettingsLocked()
             cameraFollowEffective().takeIf { before != it }
         }
         change?.let(::sendEffectiveCameraFollow)
@@ -596,14 +603,16 @@ object UdpClient {
         synchronized(cameraFollowStateLock) {
             cameraFollowPreferences = preferences
             cameraFollowStrength = cameraFollowStrengthPercent(
-                preferences.getFloat("camera_follow_strength_percent", 100f)
+                runCatching { preferences.getFloat("camera_follow_strength_percent", 100f) }.getOrDefault(100f)
             )
+            publishCameraSettingsLocked()
         }
     }
 
     fun setCameraFollowStrength(percent: Float) {
         synchronized(cameraFollowStateLock) {
             cameraFollowStrength = cameraFollowStrengthPercent(percent)
+            publishCameraSettingsLocked()
             cameraFollowPreferences?.edit()
                 ?.putFloat("camera_follow_strength_percent", cameraFollowStrength)?.apply()
         }
@@ -641,6 +650,7 @@ object UdpClient {
         if (NetworkClient.outputMode == NetworkClient.OutputMode.SCX2) return false
         val (enabled, effectiveEnabled) = synchronized(cameraFollowStateLock) {
             cameraFollowEnabled = !cameraFollowEnabled
+            publishCameraSettingsLocked()
             cameraFollowEnabled to cameraFollowEffective()
         }
         sendEffectiveCameraFollow(effectiveEnabled)
@@ -651,6 +661,7 @@ object UdpClient {
         if (NetworkClient.outputMode == NetworkClient.OutputMode.SCX2) return
         val effectiveEnabled = synchronized(cameraFollowStateLock) {
             cameraFollowEnabled = enabled
+            publishCameraSettingsLocked()
             cameraFollowEffective()
         }
         sendEffectiveCameraFollow(effectiveEnabled)
@@ -673,6 +684,7 @@ object UdpClient {
             val wasEnabled = cameraFollowEffective()
             if (active) manualRightStickOwners.add(owner) else manualRightStickOwners.remove(owner)
             val isEnabled = cameraFollowEffective()
+            publishCameraSettingsLocked()
             if (wasEnabled == isEnabled) null else isEnabled
         }
         effectiveChange?.let(::sendEffectiveCameraFollow)

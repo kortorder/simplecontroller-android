@@ -327,6 +327,32 @@ class PhoneOutputCoordinator(
         }
     }
 
+    /**
+     * A new simultaneous LS+RS click needs a rising edge even when Run or Click
+     * already owns one of those buttons. Do not remove the original claims or
+     * affect the actual analog stick channels. The caller restores on cancel too.
+     */
+    @Synchronized internal fun separateFocusClick(scope: PhoneOutputScope): Boolean {
+        if (!scope.isActive) return false
+        var needed = false
+        for (button in listOf("LS", "RS")) {
+            val key = "${scope.player}|XBOX|$button"
+            if (effective(key) != null) {
+                sendState(key, "X360${button}_RELEASE", scope.player)
+                needed = true
+            }
+        }
+        return needed
+    }
+
+    @Synchronized internal fun restoreFocusOwners(scope: PhoneOutputScope) {
+        if (!scope.isActive) return
+        for (button in listOf("LS", "RS")) {
+            val key = "${scope.player}|XBOX|$button"
+            if (claims[key]?.containsKey(scope) != true) publish(key, scope.player)
+        }
+    }
+
     private fun effective(key: String): PhoneValue? {
         val values = claims[key].orEmpty().values
         if (values.isEmpty()) return null
@@ -486,6 +512,9 @@ class PhoneOutputScope internal constructor(
         callbacks.forEach { it(confirmed) }
     }
     internal fun allScopes(): List<PhoneOutputScope> = listOf(this) + children.values.flatMap { it.allScopes() }
+
+    internal fun separateFocusClick() = coordinator.separateFocusClick(this)
+    internal fun restoreFocusOwners() = coordinator.restoreFocusOwners(this)
 
     fun sendCommand(command: String): Boolean {
         if (!isActive || PayloadModifiers.hasModifiers(command)) return false

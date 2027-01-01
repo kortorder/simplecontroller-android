@@ -4,6 +4,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.MotionEvent
 import com.example.simplecontroller.model.ButtonAimDpadOrigin
+import com.example.simplecontroller.model.ButtonAimStickInputMapping
 import com.example.simplecontroller.model.ButtonAimOutput
 import com.example.simplecontroller.model.ButtonAimPayloadTiming
 import com.example.simplecontroller.model.Control
@@ -46,9 +47,45 @@ class ButtonAimHandler(
     private val onStateChanged: () -> Unit,
     private val onMouseAimEngaged: () -> Unit = {},
     private val cancelLegacyPayload: () -> Unit = releaseLegacyPayload,
-    private val releaseLegacyPayloadWithoutSor: () -> Unit = releaseLegacyPayload
+    private val releaseLegacyPayloadWithoutSor: () -> Unit = releaseLegacyPayload,
+    prepareFocusClick: () -> Boolean = { false },
+    restoreFocusClicks: () -> Unit = {},
+    private val directTouch: () -> Boolean = { true }
 ) {
+    private val aimLock = AimHoldGesture(model, HandlerButtonAimPayloadScheduler(), payloadExecutor,
+        android.content.res.Resources.getSystem().displayMetrics.density,
+        ::updateLockPresentation, prepareFocusClick, restoreFocusClicks)
+    private var lastLockX = 0f
+    private var lastLockY = 0f
+    private var directTrigger = false
+    fun interruptAimTaps() = aimLock.interruptTaps()
+
+    private fun updateLockPresentation() {
+        val justLocked = !isLatched() && aimLock.latched
+        setLatched(aimLock.latched)
+        if (justLocked) {
+            if (model.buttonAimHaptics) vibrate(80L)
+            if (!directTrigger && gestureOwnsAimOutput && hasActiveGesture()) {
+                updateActiveAimOutput(activePointerId, lastLockX, lastLockY,
+                    android.os.SystemClock.uptimeMillis(), forceSend = true)
+            }
+        }
+        setVisualState(when {
+            aimLock.latched -> ButtonAimVisualState.LATCH_READY
+            !hasActiveGesture() -> ButtonAimVisualState.IDLE
+            directTrigger -> ButtonAimVisualState.AIMING
+            else -> ButtonAimVisualState.ARMED
+        })
+    }
+
     private val dpadOutput = ButtonAimDpadSession(payloadExecutor, controlSize)
+    private val drive = DriveSession(payloadExecutor, HandlerButtonAimPayloadScheduler(),
+        android.content.res.Resources.getSystem().displayMetrics.density, onStateChanged)
+    fun interruptNitroTaps() {
+        if (!drive.hasState) return
+        drive.interruptTaps()
+        onStateChanged()
+    }
     private val deliberateSwipe = DeliberateSwipeTracker(touchSlopPx)
     private val releaseBoundary = ButtonAimReleaseBoundaryPolicy()
 
@@ -79,6 +116,14 @@ class ButtonAimHandler(
     private var gestureDownY = 0f
     private var gestureDownTime = 0L
     private var gestureAutoCenter = true
+    var liveAutoCenter: Boolean? = null
+        set(value) {
+            field = value
+            if (value != null && gestureAimConfig?.output?.stickName() != null) gestureAutoCenter = value
+        }
+    fun centerLeftIfRetained() {
+        if (aimOutput.retainedStickName() == "STICK_L") aimOutput.centerRetainedOrPending()
+    }
     private var gestureAimConfig: AimOutputConfig? = null
     private var holdThresholdRunnable: Runnable? = null
     private var recoveryResetRunnable: Runnable? = null
@@ -90,7 +135,7 @@ class ButtonAimHandler(
         private set
 
     fun hasRuntimeState(): Boolean =
-        phaseState.phase != OneShotAlternatePhase.BASE ||
+        aimLock.active || drive.hasState || phaseState.phase != OneShotAlternatePhase.BASE ||
             gestureState != GestureState.IDLE || legacyPayloadHeld || legacyTurboActive ||
             baseLease != null || alternateLease != null ||
             payloadExecutor.activeLeaseCount(ButtonAimPayloadOwner.BASE) != 0 ||
@@ -107,7 +152,10 @@ class ButtonAimHandler(
             alternateLease == null && delayedFireRunnable == null && finiteReleaseRunnable == null &&
             baseUnlatchRunnable == null && holdThresholdRunnable == null && recoveryResetRunnable == null
 
-    fun runtimeLabel(): String? = if (phaseState.phase == OneShotAlternatePhase.BASE) {
+    fun runtimeLabel(): String? = if (aimLock.hasFocus) {
+        val state = if (aimLock.focusPaused) "off" else "on"
+        "${model.name}\nFocus $state"
+    } else if (phaseState.phase == OneShotAlternatePhase.BASE) {
         null
     } else {
         model.buttonAimAlternateDisplayName.trim().ifEmpty {
@@ -144,6 +192,8 @@ class ButtonAimHandler(
 
     /** Lifecycle/profile/property cleanup. Unlike an alternate touch cancel, this always resets. */
     fun hardReset() {
+        aimLock.reset()
+        drive.cancel()
         cancelTimers()
         stopTurbo()
         if (legacyPayloadHeld || legacyTurboActive) {
@@ -184,7 +234,7 @@ class ButtonAimHandler(
         }
 
         val alternate = isAlternatePhase()
-        if (!alternate && isLatched()) {
+        if (!alternate && isLatched() && !model.holdToLatchAimEnabled) {
             setPressed(false)
             setLatched(false)
             if (usesPayloadExecutor()) releaseBaseOwnership() else {
@@ -218,7 +268,7 @@ class ButtonAimHandler(
             model.buttonAimOutput
         }
         usingDpadOutput = selectedOutput == ButtonAimOutput.DPAD
-        gestureAutoCenter = if (alternate) {
+        gestureAutoCenter = liveAutoCenter ?: if (alternate) {
             model.buttonAimAlternateAutoCenter
         } else {
             model.buttonAimAutoCenter
@@ -229,9 +279,12 @@ class ButtonAimHandler(
             null
         }
         val stickName = gestureAimConfig?.output?.stickName()
+        directTrigger = !alternate && model.isDirectTriggerAim()
         val retainedByThisSurface = aimOutput.retainedStickName()
         deferStickAimUntilSwipe = stickName != null && shouldDeferButtonAimStick(
             gestureAutoCenter,
+            ((directTrigger || model.holdToLatchAimEnabled) &&
+                !ManualStickArbiter.canAcquireAfterRelease(stickName, this, null)) ||
             ManualStickArbiter.hasRetainedOwner(stickName) ||
                 (retainedByThisSurface != null && retainedByThisSurface != stickName)
         )
@@ -272,7 +325,8 @@ class ButtonAimHandler(
         }
 
         // A fixed control-center origin makes ACTION_DOWN meaningful immediately.
-        val initialOutputSucceeded = if (deferStickAimUntilSwipe) {
+        val waitingForLock = model.holdToLatchAimEnabled && !aimLock.latched && !directTrigger
+        val initialOutputSucceeded = if (deferStickAimUntilSwipe || waitingForLock) {
             true
         } else if (usingDpadOutput) {
             val origin = if (alternate) {
@@ -297,11 +351,30 @@ class ButtonAimHandler(
             return
         }
 
-        if (alternate) startAlternateGesture() else startBaseGesture()
+        if (model.holdToLatchAimEnabled) {
+            gestureState = GestureState.BASE_IMMEDIATE_ACTIVE
+            val (width, height) = controlSize()
+            lastLockX = x
+            lastLockY = y
+            if (!aimLock.down(x, y, event.eventTime,
+                    directTouch() && x >= 0f && x < width && y >= 0f && y < height)) {
+                hardReset()
+                return
+            }
+            updateLockPresentation()
+        } else if (alternate) startAlternateGesture() else startBaseGesture()
         observeReleaseBoundary(event, event.actionIndex)
     }
 
     private fun startBaseGesture() {
+        if (model.buttonAimStickInputMapping == ButtonAimStickInputMapping.DRIVE_AND_BRAKE) {
+            gestureState = GestureState.BASE_IMMEDIATE_ACTIVE
+            setVisualState(ButtonAimVisualState.AIMING)
+            val (width, height) = controlSize()
+            drive.begin(gestureDownX, gestureDownY, gestureDownTime, model.buttonAimNitroPayload,
+                gestureDownX >= 0f && gestureDownX < width && gestureDownY >= 0f && gestureDownY < height)
+            return
+        }
         if (PayloadModifiers.hasModifiers(model.payload)) {
             gestureState = GestureState.BASE_IMMEDIATE_ACTIVE
             setVisualState(ButtonAimVisualState.AIMING)
@@ -426,8 +499,12 @@ class ButtonAimHandler(
         val x = event.getX(pointerIndex)
         val y = event.getY(pointerIndex)
         observeReleaseBoundary(event, pointerIndex)
+        if (model.holdToLatchAimEnabled && !aimLock.allowsMotion) return
         if (deferStickAimUntilSwipe && !gestureOwnsAimOutput) {
-            if (!deliberateSwipe.update(x, y)) return
+            val swipeX = if (gestureAimConfig?.verticalToHorizontal == true) gestureDownX else x
+            if (directTrigger && !model.buttonAimStickUsesTouchPosition) {
+                if (kotlin.math.hypot(x - gestureDownX, y - gestureDownY) <= model.buttonAimStickDeadzonePx) return
+            } else if (!deliberateSwipe.update(swipeX, y)) return
             val config = gestureAimConfig ?: return
             val result = aimOutput.begin(
                 pointerId = activePointerId,
@@ -439,7 +516,7 @@ class ButtonAimHandler(
             )
             if (!result.started) return
             gestureOwnsAimOutput = true
-            if (!aimOutput.update(activePointerId, x, y, event.eventTime, forceSend = true)) {
+            if (!updateActiveAimOutput(activePointerId, x, y, event.eventTime, forceSend = true)) {
                 gestureOwnsAimOutput = false
             }
             return
@@ -461,7 +538,16 @@ class ButtonAimHandler(
         }
 
         observeReleaseBoundary(event, pointerIndex)
-        if (usingDpadOutput || gestureOwnsAimOutput) {
+        if (drive.active) {
+            // Lifting must release the current pedal without switching due to final contact drift.
+            setPressed(false)
+            drive.lift(event.eventTime)
+            finishOrdinaryAimOutput()
+            resetGestureOnly()
+            return
+        }
+        if ((usingDpadOutput || gestureOwnsAimOutput) &&
+            (!model.holdToLatchAimEnabled || aimLock.allowsMotion)) {
             updateActiveAimOutput(
                 activePointerId,
                 event.getX(pointerIndex),
@@ -474,6 +560,19 @@ class ButtonAimHandler(
         cancelRecoveryResetThreshold()
         setPressed(false)
 
+        if (model.holdToLatchAimEnabled) {
+            if (!directTouch()) aimLock.interruptTaps()
+            val wasMoving = aimLock.allowsMotion
+            val exit = aimLock.up(event.eventTime)
+            if (exit || (!wasMoving && !aimLock.latched)) {
+                dpadOutput.finish()
+                aimOutput.finish(flushMouse = false)
+                usingDpadOutput = false
+            } else finishOrdinaryAimOutput()
+            resetGestureOnly(preservePresentation = true)
+            updateLockPresentation()
+            return
+        }
         if (releaseBoundary.canceled) {
             completeBoundaryCanceledGesture()
             return
@@ -503,6 +602,13 @@ class ButtonAimHandler(
     }
 
     private fun observeReleaseBoundarySample(x: Float, y: Float, width: Float, height: Float) {
+        if (model.holdToLatchAimEnabled) {
+            lastLockX = x
+            lastLockY = y
+            aimLock.observe(x, y, width, height)
+        }
+        if (drive.active) drive.observe(x, y, x >= 0f && x < width && y >= 0f && y < height,
+            model.buttonAimStickFullDisplacementPx, model.buttonAimStickDeadzonePx)
         val wasCanceled = releaseBoundary.canceled
         releaseBoundary.observe(x, y, width, height)
         if (!wasCanceled && releaseBoundary.canceled) {
@@ -718,6 +824,8 @@ class ButtonAimHandler(
     }
 
     private fun cancelBaseGesture() {
+        aimLock.reset()
+        drive.cancel()
         cancelTimers()
         stopTurbo()
         if (legacyPayloadHeld || legacyTurboActive) {
@@ -974,6 +1082,9 @@ class ButtonAimHandler(
         forceSend: Boolean = false
     ): Boolean = if (usingDpadOutput) {
         dpadOutput.update(pointerId, x, y)
+    } else if (drive.active) {
+        val steering = drive.steer(x, y, model.buttonAimStickFullDisplacementPx, model.buttonAimStickDeadzonePx)
+        aimOutput.update(pointerId, gestureDownX + steering, gestureDownY, eventTime, forceSend)
     } else {
         aimOutput.update(pointerId, x, y, eventTime, forceSend)
     }
@@ -1063,6 +1174,9 @@ internal class ButtonAimReleaseBoundaryPolicy {
 
 internal fun Control.buttonAimConfig(): AimOutputConfig = AimOutputConfig(
     output = buttonAimOutput.toTouchAimOutput(),
+    verticalToHorizontal = buttonAimStickInputMapping == ButtonAimStickInputMapping.VERTICAL_TO_HORIZONTAL,
+    invertX = buttonAimInvertX,
+    aimStartBoostPercent = if (isDirectTriggerAim()) GlobalSettings.aimStartBoostPercent else 0,
     sensitivity = buttonAimSensitivity,
     invertY = buttonAimInvertY,
     stickProfile = buttonAimStickProfile,
@@ -1081,6 +1195,8 @@ internal fun Control.buttonAimConfig(): AimOutputConfig = AimOutputConfig(
 
 internal fun Control.buttonAimAlternateConfig(): AimOutputConfig = AimOutputConfig(
     output = buttonAimAlternateOutput.toTouchAimOutput(),
+    verticalToHorizontal = buttonAimStickInputMapping == ButtonAimStickInputMapping.VERTICAL_TO_HORIZONTAL,
+    invertX = buttonAimInvertX,
     sensitivity = buttonAimAlternateSensitivity,
     invertY = buttonAimAlternateInvertY,
     stickProfile = buttonAimAlternateStickProfile,

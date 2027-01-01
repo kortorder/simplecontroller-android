@@ -21,6 +21,19 @@ class SafeControlAreaLayout @JvmOverloads constructor(
     var usesSafeControlArea: Boolean = false
         private set
     private var plane: FrameLayout? = null
+    private var overlay: CompactMenus? = null
+    internal fun compact(menus: CompactMenus?, status: View) {
+        if (overlay !== menus) {
+            overlay?.let(::removeView)
+            overlay = menus
+            if (menus != null) addView(menus,LayoutParams(-1,-1))
+        }
+        val visibility = if (menus != null) View.GONE else View.VISIBLE
+        header?.visibility = visibility
+        (touchTargets + status).forEach { it.visibility = visibility }
+        applyPadding()
+        requestLayout()
+    }
     private var touchTargets = emptyList<View>()
     private val location = IntArray(2)
     private var header: LinearLayout? = null
@@ -135,6 +148,7 @@ class SafeControlAreaLayout @JvmOverloads constructor(
     }
 
     fun isToolbarTouch(x: Float, y: Float): Boolean {
+        overlay?.let { return it.hit(x,y) }
         fun contains(view: View): Boolean {
             if (!view.isShown) return false
             view.getLocationOnScreen(location)
@@ -158,7 +172,7 @@ class SafeControlAreaLayout @JvmOverloads constructor(
 
     private fun applyPadding() {
         val values = insets
-        if (usesSafeControlArea) {
+        if (usesSafeControlArea || overlay != null) {
             setPadding(values[0], values[1], values[2], values[3])
             plane?.setPadding(0, 0, 0, 0)
         } else {
@@ -170,7 +184,7 @@ class SafeControlAreaLayout @JvmOverloads constructor(
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val canvas = plane
         val chrome = header
-        if (!usesSafeControlArea || canvas == null || chrome == null) {
+        if (overlay != null || !usesSafeControlArea || canvas == null || chrome == null) {
             super.onMeasure(widthMeasureSpec, heightMeasureSpec)
             return
         }
@@ -200,7 +214,7 @@ class SafeControlAreaLayout @JvmOverloads constructor(
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         val canvas = plane
         val chrome = header
-        if (!usesSafeControlArea || canvas == null || chrome == null) {
+        if (overlay != null || !usesSafeControlArea || canvas == null || chrome == null) {
             super.onLayout(changed, left, top, right, bottom)
             return
         }

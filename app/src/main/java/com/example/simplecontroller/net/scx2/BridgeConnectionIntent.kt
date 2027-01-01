@@ -3,17 +3,19 @@ package com.example.simplecontroller.net.scx2
 /** Connection permission is separate from a wire session; it never contains input state. */
 class BridgeConnectionIntent {
     data class Endpoint(val host: String, val port: Int, val pressure: Boolean, val usbButtons: Boolean = false,
-                        val usbPressure: Boolean = false) {
-        constructor(host: String, port: Int, mode: BridgeTriggerMode) : this(host, port,
+                        val usbPressure: Boolean = false, val picoId: String? = null) {
+        constructor(host: String, port: Int, mode: BridgeTriggerMode, picoId: String? = null) : this(host, port,
             mode == BridgeTriggerMode.ADJUSTABLE, mode == BridgeTriggerMode.USB_BUTTONS,
-            mode == BridgeTriggerMode.CRONUS_ZEN)
+            mode == BridgeTriggerMode.CRONUS_ZEN, picoId)
         val triggerMode: BridgeTriggerMode get() = when {
             usbPressure -> BridgeTriggerMode.CRONUS_ZEN
             usbButtons -> BridgeTriggerMode.USB_BUTTONS
             pressure -> BridgeTriggerMode.ADJUSTABLE
             else -> BridgeTriggerMode.OFF
         }
-        val valid: Boolean get() = listOf(pressure, usbButtons, usbPressure).count { it } <= 1 && host.isNotBlank() && host == host.trim() && host.length <= 253 &&
+        val valid: Boolean get() = listOf(pressure, usbButtons, usbPressure).count { it } <= 1 &&
+            (picoId == null || (port == Scx2Codec.PORT && PhonePico.valid(picoId))) &&
+            (host.isNotBlank() || picoId != null) && host == host.trim() && host.length <= 253 &&
             host.none { it.isWhitespace() || it.isISOControl() } && port in 1..65535
     }
     data class Snapshot(val endpoint: Endpoint, val lastPresentMillis: Long, val lastPresentMonotonicMillis: Long)
@@ -55,6 +57,15 @@ class BridgeConnectionIntent {
         return true
     }
     fun snapshot(): Snapshot? = endpoint?.let { Snapshot(it, lastPresentMillis ?: return null, lastPresentMonotonicMillis ?: return null) }
+    /** Only the still-current paired connection can remember a neutral-acknowledged address. */
+    fun confirmPico(attempt: Endpoint, address: String): Boolean {
+        if (!mayConnect || attempt != endpoint || attempt.picoId == null || address.isBlank()) return false
+        val confirmed = attempt.copy(host = address)
+        if (!confirmed.valid) return false
+        endpoint = confirmed
+        return true
+    }
+
     fun ready() { failures = 0 }
     fun retryDelayMillis(): Long {
         val delay = RETRY_DELAYS[failures.coerceAtMost(RETRY_DELAYS.lastIndex)]

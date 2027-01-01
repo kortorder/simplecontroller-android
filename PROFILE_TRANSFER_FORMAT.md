@@ -4,12 +4,28 @@ This file is a compatibility contract for moving controller profiles between APK
 It is especially important for the transition from a sideloaded/debug APK to a separately signed
 release APK targeting Android API 36.
 
+## Android community build 33
+
+A new installation can open older Android transfers. For best results, update both
+phones before sharing a layout. Android uses nested profile format 18 when a layout
+requires the new gestures, aim response, steering, center actions or Stick+ edge
+settings. Existing layouts keep the lowest compatible format on export. Button Aim
+presets can now require schema 10 and Directional/Stick+ presets can require schema 7.
+
+To make an Android copy of a compatible iPhone layout, choose **All controls →
+Profiles → Import profile file** and review the preview. Native iPhone formats
+20 through 29 are a separate file family. Android converts the controls and pages
+into its own format. Pairing details, saved presets and sensor calibration stay on
+the original device. Keep the original file and check reach, timing and button
+sizes in Practice. An incompatible control may prevent the file from importing.
+
 ## Mandatory release compatibility
 
 The API 36 release must keep an importer that accepts all of the following:
 
 - transfer files with `fileType: "simplecontroller-profile"` and `transferVersion: 1`;
 - all-profile backups with `fileType: "simplecontroller-profiles-backup"` and `backupVersion: 1`;
+- nested format `18` for interactive controls introduced in Android build 33;
 - nested format `17` for per-command U release durations or stored Macro Mode;
 - nested format `16` for per-command D activation delays, including `(D0)`;
 - nested format `15` when an action payload stores a per-command `(Rmilliseconds)`
@@ -98,7 +114,8 @@ transport settings, theme, the current-profile preference, and other app/device 
 
 - Transfer version: `1`
 - Maximum backup version: `3`; writers use `3` when the full-ring preset library is present, `2` for boost profiles without full-ring presets, otherwise `1`. Historical backups 1 and 2 remain readable. Nonempty boost libraries require at least version 2; nonempty full-ring preset libraries require version 3. Future envelope and nested preset versions are rejected before decoding.
-- Maximum nested controller-profile format: `17` (formats `2` through `16` remain importable)
+- Maximum nested controller-profile format: `18` (formats `2` through `17` remain importable)
+- Writers use `18` when a profile contains interactive settings described above.
 - Writers use `17` only when U is stored or `macroModeEnabled` is true, including
   inactive configuration. The new Boolean defaults to false and is preserved
   through full profiles, duplicates, transfers and backups. Button Aim profile

@@ -7,6 +7,8 @@ plugins {
 android {
     namespace = "com.example.simplecontroller"
     compileSdk = 36
+    // Internal Kotlin test methods must use the matching build type's module names.
+    testBuildType = if (providers.gradleProperty("testCommunityRelease").isPresent) "release" else "debug"
 
     defaultConfig {
         applicationId = "com.example.simplecontroller"
@@ -40,8 +42,8 @@ android {
             dimension = "distribution"
             applicationId = "io.github.kortorder.simplecontroller.preview"
             targetSdk = 36
-            versionCode = 32
-            versionName = "0.24.1-preview10"
+            versionCode = 33
+            versionName = "0.25.0-preview11"
             resValue("string", "app_name", "Simple Controller Preview")
         }
         create("sideload") {
@@ -65,7 +67,7 @@ androidComponents {
             ?.second
 
         variantBuilder.enable = when {
-            distribution == "community" && variantBuilder.buildType == "debug" -> true
+            distribution == "community" && variantBuilder.buildType in setOf("debug", "release") -> true
             distribution == "sideload" && variantBuilder.buildType == "debug" -> true
             distribution == "play" && variantBuilder.buildType == "release" -> true
             else -> false

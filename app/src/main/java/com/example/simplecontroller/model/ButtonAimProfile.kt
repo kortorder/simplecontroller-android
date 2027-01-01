@@ -80,7 +80,11 @@ data class ButtonAimProfile(
     val sourceControlHeightPx: Float,
     val base: ButtonAimTuning,
     val alternate: ButtonAimTuning,
-    val actions: ButtonAimActionSettings
+    val actions: ButtonAimActionSettings,
+    val stickInputMapping: ButtonAimStickInputMapping = ButtonAimStickInputMapping.STANDARD,
+    val invertX: Boolean = false,
+    val nitroPayload: String = "",
+    val holdToLatchAimEnabled: Boolean = false
 ) {
     companion object {
         const val LEGACY_SCHEMA_VERSION = 3
@@ -90,7 +94,8 @@ data class ButtonAimProfile(
         const val REPEAT_PAYLOAD_SCHEMA_VERSION = 7
         const val DELAY_PAYLOAD_SCHEMA_VERSION = 8
         const val RELEASE_PAYLOAD_SCHEMA_VERSION = 9
-        const val CURRENT_SCHEMA_VERSION = RELEASE_PAYLOAD_SCHEMA_VERSION
+        const val STEERING_SCHEMA_VERSION = 10
+        const val CURRENT_SCHEMA_VERSION = STEERING_SCHEMA_VERSION
         const val MAX_NAME_LENGTH = 80
         const val MAX_PAYLOAD_LENGTH = 1000
         const val MAX_DISPLAY_NAME_LENGTH = 120
@@ -98,6 +103,8 @@ data class ButtonAimProfile(
 
     /** New action behavior and mouse selections each require a compatible reader. */
     fun requiredSchemaVersion(): Int = when {
+        stickInputMapping != ButtonAimStickInputMapping.STANDARD || invertX ||
+            nitroPayload.isNotEmpty() || holdToLatchAimEnabled -> STEERING_SCHEMA_VERSION
         listOf(actions.payload, actions.alternatePayload).any(PayloadModifiers::hasReleaseModifiers) -> RELEASE_PAYLOAD_SCHEMA_VERSION
         listOf(actions.payload, actions.alternatePayload).any(PayloadModifiers::hasDelayModifiers) -> DELAY_PAYLOAD_SCHEMA_VERSION
         listOf(actions.payload, actions.alternatePayload).any(PayloadModifiers::hasRepeatModifiers) -> REPEAT_PAYLOAD_SCHEMA_VERSION
@@ -140,13 +147,30 @@ data class ButtonAimProfile(
             !sourceControlHeightPx.isFinite() || sourceControlHeightPx <= 0f) {
             return "The saved source size is invalid."
         }
+        if (requiredSchemaVersion() == STEERING_SCHEMA_VERSION) {
+            if (schemaVersion < STEERING_SCHEMA_VERSION) return "Steering and aim lock need Button Aim profile version 10."
+            val check = Control("test", ControlType.BUTTON, 0f, 0f, sourceControlWidthPx, sourceControlHeightPx, "")
+            applyCompleteUnchecked(check)
+            check.steeringError()?.let { return it }
+            check.gestureOptionsError()?.let { return it }
+        }
         return base.validationError() ?: alternate.validationError() ?: actions.validationError()
     }
 
     /** Applies aim feel only; the target button's payload and action behavior remain untouched. */
     fun applyAimTuningTo(control: Control): Boolean {
         if (control.type != ControlType.BUTTON || validationError() != null) return false
-        applyTuningUnchecked(control)
+        // A tuning-only import must never silently add a pedal or nitro press.
+        val sourceDrives = stickInputMapping == ButtonAimStickInputMapping.DRIVE_AND_BRAKE
+        val targetDrives = control.buttonAimStickInputMapping == ButtonAimStickInputMapping.DRIVE_AND_BRAKE
+        if (sourceDrives != targetDrives) return false
+        val candidate = control.copy()
+        applyTuningUnchecked(candidate, applyNitro = false)
+        candidate.autoTapEnabled = false
+        candidate.macroModeEnabled = false
+        candidate.buttonAimEnabled = true
+        if (candidate.steeringError() != null || candidate.gestureOptionsError() != null) return false
+        applyTuningUnchecked(control, applyNitro = false)
         control.autoTapEnabled = false
         control.macroModeEnabled = false
         control.buttonAimEnabled = true
@@ -156,7 +180,17 @@ data class ButtonAimProfile(
     /** Applies both aim feel and the saved Button Aim payload/action behavior. */
     fun applyCompleteTo(control: Control): Boolean {
         if (control.type != ControlType.BUTTON || validationError() != null) return false
+        if (control.isLocalPageAction() || control.floatingLocalAction != FloatingLocalAction.NONE) return false
+        applyCompleteUnchecked(control)
+        return true
+    }
+
+    private fun applyCompleteUnchecked(control: Control) {
+        control.clearGestureOptions()
         applyTuningUnchecked(control)
+        control.holdToLatchAimEnabled = holdToLatchAimEnabled
+        if (stickInputMapping == ButtonAimStickInputMapping.DRIVE_AND_BRAKE || holdToLatchAimEnabled)
+            control.buttonDirectional = control.buttonDirectional.copy(enabled = false)
         control.payload = actions.payload
         control.holdToggle = actions.holdToggle
         control.holdDurationMs = actions.holdDurationMs
@@ -173,10 +207,12 @@ data class ButtonAimProfile(
         control.autoTapEnabled = false
         control.macroModeEnabled = false
         control.buttonAimEnabled = true
-        return true
     }
 
-    private fun applyTuningUnchecked(control: Control) {
+    private fun applyTuningUnchecked(control: Control, applyNitro: Boolean = true) {
+        control.buttonAimStickInputMapping = stickInputMapping
+        control.buttonAimInvertX = invertX
+        if (applyNitro) control.buttonAimNitroPayload = nitroPayload
         control.buttonAimOutput = base.output
         control.buttonAimSensitivity = base.sensitivity
         control.buttonAimInvertY = base.invertY
@@ -211,7 +247,13 @@ data class ButtonAimProfile(
 fun Control.captureButtonAimProfile(id: String, name: String, nowMs: Long): ButtonAimProfile? {
     if (type != ControlType.BUTTON) return null
     val profile = ButtonAimProfile(
+        stickInputMapping = buttonAimStickInputMapping,
+        invertX = buttonAimInvertX,
+        nitroPayload = buttonAimNitroPayload,
+        holdToLatchAimEnabled = holdToLatchAimEnabled,
         schemaVersion = when {
+            buttonAimStickInputMapping != ButtonAimStickInputMapping.STANDARD || buttonAimInvertX ||
+                buttonAimNitroPayload.isNotEmpty() || holdToLatchAimEnabled -> ButtonAimProfile.STEERING_SCHEMA_VERSION
             listOf(payload, buttonAimAlternatePayload).any(PayloadModifiers::hasReleaseModifiers) -> ButtonAimProfile.RELEASE_PAYLOAD_SCHEMA_VERSION
             listOf(payload, buttonAimAlternatePayload).any(PayloadModifiers::hasDelayModifiers) -> ButtonAimProfile.DELAY_PAYLOAD_SCHEMA_VERSION
             listOf(payload, buttonAimAlternatePayload).any(PayloadModifiers::hasRepeatModifiers) -> ButtonAimProfile.REPEAT_PAYLOAD_SCHEMA_VERSION

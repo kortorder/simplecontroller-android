@@ -4,6 +4,10 @@ import android.content.Context
 import android.util.AtomicFile
 import android.util.Log
 import com.example.simplecontroller.model.MAX_SUPPORTED_CONTROLLER_PROFILE_FORMAT_VERSION
+import com.example.simplecontroller.model.INTERACTIVE_CONTROLLER_PROFILE_FORMAT_VERSION
+import com.example.simplecontroller.model.hasInteractiveSettings
+import com.example.simplecontroller.model.gestureOptionsError
+import com.example.simplecontroller.model.liveCenterError
 import com.example.simplecontroller.model.FLOATING_RING_OPTIONS_CONTROLLER_PROFILE_FORMAT_VERSION
 import com.example.simplecontroller.model.FLOATING_ROLE_BOOST_CONTROLLER_PROFILE_FORMAT_VERSION
 import com.example.simplecontroller.model.FLOATING_DIRECT_TOUCH_BOOST_DELAY_CONTROLLER_PROFILE_FORMAT_VERSION
@@ -12,6 +16,7 @@ import com.example.simplecontroller.model.PAYLOAD_MODIFIERS_CONTROLLER_PROFILE_F
 import com.example.simplecontroller.model.REPEAT_PAYLOAD_CONTROLLER_PROFILE_FORMAT_VERSION
 import com.example.simplecontroller.model.DELAY_PAYLOAD_CONTROLLER_PROFILE_FORMAT_VERSION
 import com.example.simplecontroller.model.RELEASE_PAYLOAD_CONTROLLER_PROFILE_FORMAT_VERSION
+import com.example.simplecontroller.model.steeringError
 import com.example.simplecontroller.model.stageTouchAimTuningValidationError
 import com.example.simplecontroller.model.actionPayloads
 import com.example.simplecontroller.model.payloadModifiersValidationError
@@ -518,6 +523,10 @@ fun validateControllerProfile(
     profileName: String
 ): ControllerProfileLoadResult {
     val warnings = mutableListOf<String>()
+    require(decoded.aimStartBoostPercent in 0..20) { "Aim start boost must be 0 to 20 percent." }
+    require(decoded.formatVersion >= INTERACTIVE_CONTROLLER_PROFILE_FORMAT_VERSION || !decoded.hasInteractiveSettings()) {
+        "Tap gestures, live auto-center and new steering settings need controller profile format 18."
+    }
     val sourcePages = decoded.pages.ifEmpty {
         warnings += "The profile contained no pages, so an empty Base page was restored."
         val id = stableLegacyBasePageId(profileName)
@@ -633,6 +642,7 @@ fun validateControllerProfile(
                     )
                 }
             }
+            control.steeringError()?.let { throw IllegalArgumentException(it) }
             control
         }
         val migratedPortraitGeometry = if (
@@ -668,8 +678,7 @@ fun validateControllerProfile(
     }
 
     return ControllerProfileLoadResult(
-        ControllerProfile(homePageId = homeId, pages = pages, swipeMode = decoded.swipeMode,
-            safeControlArea = decoded.safeControlArea).let {
+        decoded.copy(homePageId = homeId, pages = pages).let {
             it.copy(formatVersion = it.requiredFormatVersion())
         },
         warnings.distinct(),
@@ -679,6 +688,7 @@ fun validateControllerProfile(
 
 /** Strict structural checks used before persistence. Missing targets remain valid and visible. */
 fun validateControllerProfileForSave(profile: ControllerProfile): String? {
+    if (profile.aimStartBoostPercent !in 0..20) return "Aim start boost must be 0 to 20 percent."
     if (profile.pages.isEmpty()) return "A controller profile must contain at least one page."
     val ids = profile.pages.map { it.id }
     if (ids.any(String::isBlank)) return "Every page must have a nonblank stable ID."
@@ -701,6 +711,7 @@ fun validateControllerProfileForSave(profile: ControllerProfile): String? {
             validateOrientationGeometry(page.landscapeGeometry, "${page.name} Landscape")
         }.exceptionOrNull()?.let { return it.message ?: "Orientation geometry is invalid." }
         page.controls.forEach { control ->
+            control.steeringError()?.let { return it }
             repeatAndShapeValidationError(control)?.let { return it }
             control.stageTouchAimTuningValidationError()?.let { return it }
             control.actionPayloads().payloadModifiersValidationError()?.let { return it }
@@ -872,6 +883,12 @@ fun saveControls(ctx: Context, name: String, controls: List<Control>): Result<Un
 
 /** New per-control options must never be silently clamped or applied to another control kind. */
 private fun repeatAndShapeValidationError(control: Control): String? {
+    control.gestureOptionsError()?.let { return it }
+    control.stickPlusEdgeRearmHysteresis?.let { gap ->
+        if (control.type !in setOf(ControlType.STICK, ControlType.CURVED_STICK, ControlType.RADIAL_CURVED_STICK) ||
+            !gap.isFinite() || gap !in 0f..0.25f) return "Stick+ reactivation needs a stick and 0 to 25% inward travel."
+    }
+    control.liveCenterError()?.let { return it }
     if (control.circularButton && control.type != ControlType.BUTTON) {
         return "Only buttons can use a circular shape."
     }

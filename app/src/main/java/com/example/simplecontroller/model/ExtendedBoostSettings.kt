@@ -80,7 +80,9 @@ data class ExtendedBoostSettings(
 fun Control.directionalPayload(
     direction: StickDirection,
     intensity: Float
-): String {
+): String = directionalPayloadAt(direction, directionalStage(direction, intensity))
+
+internal fun Control.directionalPayloadAt(direction: StickDirection, stage: DirectionalStickStage): String {
     val normal = when (direction) {
         StickDirection.UP -> upCommand
         StickDirection.DOWN -> downCommand
@@ -99,7 +101,7 @@ fun Control.directionalPayload(
         StickDirection.LEFT -> leftSuperBoostCommand
         StickDirection.RIGHT -> rightSuperBoostCommand
     }
-    return when (directionalStage(direction, intensity)) {
+    return when (stage) {
         DirectionalStickStage.NORMAL -> normal
         DirectionalStickStage.BOOST -> boost
         DirectionalStickStage.SUPER -> superBoost
@@ -112,8 +114,11 @@ enum class DirectionalStickStage { NORMAL, BOOST, SUPER, OUTER }
 
 fun Control.directionalStage(direction: StickDirection, intensity: Float): DirectionalStickStage {
     val extended = extendedBoost
+    fun crosses(threshold: Float, stage: DirectionalStickStage) = intensity > threshold ||
+        (intensity == threshold && (stickPlusEdgeRearmHysteresis != null ||
+            LiveCenter.parse(directionalPayloadAt(direction, stage)) != null))
     if (extended.enabled && extended.mode == ExtendedBoostMode.ADD_OUTER_STAGE &&
-        intensity > extended.outer.forDirection(direction)
+        crosses(extended.outer.forDirection(direction), DirectionalStickStage.OUTER)
     ) return DirectionalStickStage.OUTER
     val regularThreshold = if (extended.enabled && extended.mode == ExtendedBoostMode.REPLACE_THRESHOLDS) {
         extended.regular.forDirection(direction)
@@ -122,8 +127,8 @@ fun Control.directionalStage(direction: StickDirection, intensity: Float): Direc
         extended.superBoost.forDirection(direction)
     } else superBoostThreshold
     return when {
-        intensity > superThreshold -> DirectionalStickStage.SUPER
-        intensity > regularThreshold -> DirectionalStickStage.BOOST
+        crosses(superThreshold, DirectionalStickStage.SUPER) -> DirectionalStickStage.SUPER
+        crosses(regularThreshold, DirectionalStickStage.BOOST) -> DirectionalStickStage.BOOST
         else -> DirectionalStickStage.NORMAL
     }
 }

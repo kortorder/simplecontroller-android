@@ -20,7 +20,11 @@ import androidx.core.content.ContextCompat
 import com.example.simplecontroller.MainActivity
 import com.example.simplecontroller.R
 import com.example.simplecontroller.model.Control
+import com.example.simplecontroller.model.LiveCenter
+import com.example.simplecontroller.model.isMovementStick
 import com.example.simplecontroller.model.ControlType
+import com.example.simplecontroller.model.gestureOptionsError
+import com.example.simplecontroller.model.usesButtonTapGestures
 import com.example.simplecontroller.model.PageAction
 import com.example.simplecontroller.model.isLocalPageAction
 import com.example.simplecontroller.model.FloatingLocalAction
@@ -56,6 +60,52 @@ class ControlView(
     /*mouse click lock delay*/
     private val mouseClickHandler = Handler(Looper.getMainLooper())
 
+    private var tapGestures: ButtonTapGestures? = null
+    private var focusScope: PhoneOutputScope? = null
+
+    private fun prepareFocusClick(slot: String): Boolean {
+        val scope = outputScopeFor(slot) ?: return false
+        if (!scope.separateFocusClick()) return false
+        focusScope = scope
+        return true
+    }
+
+    private fun restoreFocusClicks() {
+        focusScope?.restoreFocusOwners()
+        focusScope = null
+    }
+
+    internal fun interruptTapSequences() {
+        tapGestures?.interruptTaps()
+        buttonAimHandler?.interruptAimTaps()
+        buttonAimHandler?.interruptNitroTaps()
+    }
+
+    private fun showTapGestureState() {
+        val state = tapGestures ?: return
+        setButtonAimLatchedState(state.latched)
+        isPressed = state.pressed
+        outputRoot?.takeIf { it.isActive }?.child("button-taps")?.setRetained(
+            state.latched && !state.repeating, ::releaseFloatingRuntime
+        )
+        refreshLegacyOutputBusy()
+        invalidate()
+    }
+
+    private fun playButtonTaps(e: MotionEvent) {
+        val taps = tapGestures ?: ButtonTapGestures(
+            model, HandlerButtonAimPayloadScheduler(), uiHelper.createButtonAimPayloadExecutor("button-taps"),
+            ::showTapGestureState, { prepareFocusClick("button-taps") }, ::restoreFocusClicks
+        ).also { tapGestures = it }
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                taps.down(e.eventTime, !swipeEnteredGesture)
+                triggerStrongVibration(30)
+            }
+            MotionEvent.ACTION_UP -> taps.up(e.eventTime, !swipeHandoffEnding)
+        }
+    }
+
     private var wasJustUnlatched = false
     private var suppressLatchReleaseSideEffect = false
     private var pageActionGestureConsumed = false
@@ -84,7 +134,7 @@ class ControlView(
     }
 
     fun refreshLegacyOutputBusy() {
-        val busy = physicalGestureActive || isPressed || isLatched || leftHeld || fingerIsDown || ownsManualStick ||
+        val busy = physicalGestureActive || tapGestures?.busy == true || isPressed || isLatched || leftHeld || fingerIsDown || ownsManualStick ||
             pendingSingleTap != null || awaitingSecondTap ||
             continuousSender.isActive() || autoTapController?.isActive == true ||
             (autoTapPayloadExecutor?.activeLeaseCount() ?: 0) > 0 ||
@@ -423,6 +473,9 @@ class ControlView(
                     isPressed = it
                     invalidate()
                 },
+                prepareFocusClick = { prepareFocusClick("button-action") },
+                restoreFocusClicks = ::restoreFocusClicks,
+                directTouch = { !swipeEnteredGesture && !swipeHandoffEnding },
                 fireLegacyPayload = uiHelper::firePayload,
                 releaseLegacyPayload = uiHelper::releaseLatched,
                 cancelLegacyPayload = {
@@ -466,14 +519,42 @@ class ControlView(
             )
         }
 
+        continuousSender.centerPolicy = { effectiveAutoCenter }
+        directionalHandler.onCenterAction = { (context as? MainActivity)?.setCenterMode(it) }
+        buttonAimHandler?.liveAutoCenter = (context as? MainActivity)?.centerOverride
         SwipeManager.registerControl(this)
 
         // Initial UI updates
         refreshControlLabel()
     }
 
+    private val effectiveAutoCenter: Boolean
+        get() = if (model.isMovementStick()) (context as? MainActivity)?.centerOverride ?: model.autoCenter else model.autoCenter
+
+    fun applyCenterMode(enabled: Boolean) {
+        buttonAimHandler?.liveAutoCenter = enabled
+        if (enabled && !physicalGestureActive) {
+            buttonAimHandler?.recenterStickOutput()
+            if (model.isMovementStick() && (continuousSender.isActive() || directionalHandler.hasRuntimeState()))
+                recenterStickOutput()
+        }
+        if (LiveCenter.parse(model.payload) != null) refreshControlLabel()
+    }
+
+    fun stopLeftMovement() {
+        buttonAimHandler?.centerLeftIfRetained()
+        if (model.isMovementStick() && ManualStickArbiter.canonicalStickName(model.payload) == "STICK_L")
+            recenterStickOutput()
+    }
+
     private fun refreshControlLabel() {
-        uiHelper.updateLabel(if (model.isLocalPageAction()) pageActionLabel?.invoke(model) else null)
+        val label = when {
+            model.isLocalPageAction() -> pageActionLabel?.invoke(model)
+            LiveCenter.parse(model.payload) != null -> model.name.ifBlank { "Auto" } +
+                if ((context as? MainActivity)?.centersOnLift() == true) " ON" else " OFF"
+            else -> null
+        }
+        uiHelper.updateLabel(label)
     }
 
     fun refreshPageActionLabel() = refreshControlLabel()
@@ -546,7 +627,7 @@ class ControlView(
                 val cornerRadius = min(width, height) / 3f
                 val aimState = buttonAimHandler?.visualState ?: ButtonAimVisualState.IDLE
                 val activeAimColor = when {
-                    autoTapController?.isActive == true -> Color.rgb(0, 150, 136)
+                    autoTapController?.isActive == true || tapGestures?.repeating == true -> Color.rgb(0, 150, 136)
                     !model.buttonAimEnabled -> null
                     aimState == ButtonAimVisualState.ALTERNATE_RESET_READY -> Color.rgb(46, 125, 50)
                     aimState == ButtonAimVisualState.ALTERNATE_RECOVERY -> Color.rgb(198, 40, 40)
@@ -725,7 +806,7 @@ class ControlView(
     fun playTouch(e: MotionEvent) {
         val basicSurface = model.type == ControlType.TOUCHPAD || model.type == ControlType.STICK ||
             model.type == ControlType.CURVED_STICK || model.type == ControlType.RADIAL_CURVED_STICK
-        if (!basicSurface) { playTouchCaptured(e); return }
+        if (!basicSurface && !model.usesButtonTapGestures) { playTouchCaptured(e); return }
         if (e.actionMasked == MotionEvent.ACTION_CANCEL) {
             basicSurfacePointerId = MotionEvent.INVALID_POINTER_ID
             playTouchCaptured(e)
@@ -785,6 +866,7 @@ class ControlView(
             return
         }
         if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+            SwipeManager.noteControlDown(this)
             physicalGestureActive = true
             if (!UdpClient.floatingSupported) UdpClient.setLegacyOutputBusy(this, true)
             allowOutputScopeCreation = true
@@ -815,6 +897,30 @@ class ControlView(
                         MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
                             pageActionGestureConsumed = false
                     }
+                    return
+                }
+                LiveCenter.parse(model.payload)?.let { action ->
+                    if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+                        (context as? MainActivity)?.setCenterMode(action)
+                        triggerStrongVibration(25)
+                    }
+                    isPressed = e.actionMasked == MotionEvent.ACTION_DOWN || e.actionMasked == MotionEvent.ACTION_MOVE
+                    invalidate()
+                    return
+                }
+                if (e.actionMasked == MotionEvent.ACTION_DOWN && !uiHelper.isReleaseAllAction()) {
+                    model.gestureOptionsError()?.let { error ->
+                        Toast.makeText(context, error, Toast.LENGTH_LONG).show()
+                        releaseEverythingLocally()
+                        return
+                    }
+                    if (model.centerLeftStickBeforePress && !isLatched && autoTapController?.isActive != true &&
+                        (!model.macroModeEnabled || !uiHelper.isMacroRunning())) {
+                        (context as? MainActivity)?.centerLeftStickBeforePress()
+                    }
+                }
+                if (model.usesButtonTapGestures && !uiHelper.isReleaseAllAction()) {
+                    playButtonTaps(e)
                     return
                 }
                 if (model.macroModeEnabled && !uiHelper.isReleaseAllAction()) {
@@ -1064,7 +1170,7 @@ class ControlView(
                     (e.actionMasked == MotionEvent.ACTION_POINTER_UP &&
                         e.getPointerId(e.actionIndex) == manualStickPointerId)
                 ) {
-                    if (e.actionMasked == MotionEvent.ACTION_UP && !model.autoCenter && ownsManualStick) {
+                    if (e.actionMasked == MotionEvent.ACTION_UP && !effectiveAutoCenter && ownsManualStick) {
                         outputScopeFor("stick")?.setRetained(true, ::releaseFloatingRuntime)
                     } else if (UdpClient.floatingSupported) {
                         if (e.actionMasked != MotionEvent.ACTION_UP) continuousSender.stopAndCenter()
@@ -1363,7 +1469,7 @@ class ControlView(
         val isLift = e.actionMasked == MotionEvent.ACTION_UP ||
                 e.actionMasked == MotionEvent.ACTION_CANCEL ||
                 e.actionMasked == MotionEvent.ACTION_POINTER_UP    // ← new
-        val shouldSnap = model.autoCenter && isLift                    // ← no global flag
+        val shouldSnap = (effectiveAutoCenter && isLift) || e.actionMasked == MotionEvent.ACTION_CANCEL                    // ← no global flag
 
         val (sx, sy) = if (shouldSnap) 0f to 0f else nx to ny
         // Boost/super-boost thresholds on the curved type follow physical travel,
@@ -1425,7 +1531,7 @@ class ControlView(
             isStickControl &&  // Only for sticks, not touchpads
             acceptedAnalog &&
             !model.directionalMode &&  // Only for analog sticks, not directional ones
-            !model.autoCenter) {
+            !effectiveAutoCenter) {
 
             // If stick position is near center, don't bother with continuous sending
             if (abs(sx) < 0.1f && abs(sy) < 0.1f) {
@@ -1517,6 +1623,8 @@ class ControlView(
     }
 
     fun releaseAutoTap() {
+        tapGestures?.reset()
+        tapGestures = null
         autoTapController?.stop()
         autoTapPayloadExecutor?.releaseAllLeases()
         autoTapLease = null

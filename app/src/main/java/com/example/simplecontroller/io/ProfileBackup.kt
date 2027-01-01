@@ -5,6 +5,7 @@ import com.example.simplecontroller.model.ButtonAimProfile
 import com.example.simplecontroller.model.FloatingBoostProfile
 import com.example.simplecontroller.model.FloatingRingPreset
 import com.example.simplecontroller.model.MAX_SUPPORTED_CONTROLLER_PROFILE_FORMAT_VERSION
+import com.example.simplecontroller.model.requiredFormatVersion
 import com.example.simplecontroller.model.ControllerPage
 import com.example.simplecontroller.model.ControllerProfile
 import com.example.simplecontroller.model.StickDirectionalProfile
@@ -139,7 +140,7 @@ fun createControllerProfilesBackup(
         floatingBoostProfiles = boostProfiles,
         floatingRingPresets = ringPresets
     )
-    validateControllerProfilesBackup(backup).backup
+    validateControllerProfilesBackup(backup.forExport()).backup
 }
 
 private fun <T> ProfileStoreBackupSnapshot<T>.requireFullyReadable(label: String): List<T> {
@@ -149,8 +150,17 @@ private fun <T> ProfileStoreBackupSnapshot<T>.requireFullyReadable(label: String
     return profiles
 }
 
+// The current editing session can introduce new gestures before the first save.
+// Upgrade just the exported copy. Imports must still obey the declared version.
+private fun ControllerProfilesBackup.forExport() = copy(
+    backupVersion = requiredBackupVersion(),
+    controllerProfiles = controllerProfiles.map { named ->
+        named.copy(profile = named.profile.copy(formatVersion = named.profile.requiredFormatVersion()))
+    }
+)
+
 fun encodeControllerProfilesBackup(backup: ControllerProfilesBackup): String {
-    val validated = validateControllerProfilesBackup(backup.copy(backupVersion = backup.requiredBackupVersion())).backup
+    val validated = validateControllerProfilesBackup(backup.forExport()).backup
     return backupJson.encodeToString(
         validated.copy(
             fileType = CONTROLLER_PROFILES_BACKUP_FILE_TYPE,
@@ -173,6 +183,9 @@ fun decodeProfileTransferDocument(
     val objectValue = element as? JsonObject
         ?: throw IllegalArgumentException("This is not a SimpleController profile file.")
     val fileType = objectValue["fileType"]?.jsonPrimitive?.contentOrNull
+    if (fileType == null && "profiles" in objectValue && "activeProfileID" in objectValue) {
+        return IphoneLayout.decode(objectValue)
+    }
     return if (fileType == CONTROLLER_PROFILES_BACKUP_FILE_TYPE) {
         ProfileTransferDocument.AllProfiles(decodeControllerProfilesBackup(normalizedText))
     } else {

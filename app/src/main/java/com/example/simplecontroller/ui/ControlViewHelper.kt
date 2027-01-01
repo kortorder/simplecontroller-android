@@ -81,6 +81,8 @@ class ControlViewHelper(
     fun hasPendingOutputWork(): Boolean = repeater != null || ordinaryTriggers.hasWork ||
         pendingOutputCallbacks > 0 || ordinarySequence.isPending || (modifierExecutor?.activeLeaseCount() ?: 0) > 0 || macroController?.isActive == true
 
+    fun isMacroRunning(): Boolean = macroController?.isActive == true
+
     fun startMacro(): String? {
         val controller = macroController ?: ButtonMacroController(
             createButtonAimPayloadExecutor("macro")
@@ -630,6 +632,7 @@ object GlobalSettings {
 
 
 
+    var aimStartBoostPercent: Int = 0
     // Persisted per-profile mode. The compatibility Boolean is used by existing dispatch.
     var swipeMode = com.example.simplecontroller.model.ProfileSwipeMode.OFF
         set(value) {
@@ -659,6 +662,11 @@ object SwipeManager {
     // All registered control views
     private val allViews = mutableSetOf<ControlView>()
     private val floatingRings = mutableSetOf<FloatingRingView>()
+
+    /** Interleaving controls breaks multi-tap recognition without releasing active holds. */
+    internal fun noteControlDown(source: ControlView) {
+        allViews.forEach { if (it !== source) it.interruptTapSequences() }
+    }
 
     fun registerFloatingRing(view: FloatingRingView) { floatingRings.add(view) }
     fun unregisterFloatingRing(view: FloatingRingView) { floatingRings.remove(view) }

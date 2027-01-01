@@ -20,6 +20,8 @@ class ContinuousSender(
     private val scopeProvider: () -> PhoneOutputScope? = { null },
     private val onRetainedReplaced: () -> Unit = {}
 ) {
+    var centerPolicy: () -> Boolean = { model.autoCenter }
+    private val autoCenter get() = centerPolicy()
     private var continuousSender: Runnable? = null
     private var retainedScope: PhoneOutputScope? = null
 
@@ -52,16 +54,16 @@ class ContinuousSender(
 
     /** Start continuously sending the last stick position */
     fun startContinuousSending() {
-        Log.d("DEBUG_CS", "autoCenter=${model.autoCenter}")
+        Log.d("DEBUG_CS", "autoCenter=${autoCenter}")
 
         // just cancel any earlier runnable – *don’t* zero the coords
         continuousSender?.let { uiHandler.removeCallbacks(it) }
         val capturedScope = scopeProvider()
         retainedScope = capturedScope
-        capturedScope?.setRetained(!model.autoCenter, ::retainedReplaced)
+        capturedScope?.setRetained(!autoCenter, ::retainedReplaced)
 
         // Bail out early only when the stick is *meant* to snap back and is already near centre
-        if (model.autoCenter &&
+        if (autoCenter &&
             abs(lastStickX) < 0.15f && abs(lastStickY) < 0.15f) {
             sendCenter()
             return
@@ -74,19 +76,19 @@ class ContinuousSender(
                     continuousSender = null
                     return
                 }
-                val curX = if (model.autoCenter) lastStickX * decay else lastStickX
-                val curY = if (model.autoCenter) lastStickY * decay else lastStickY
+                val curX = if (autoCenter) lastStickX * decay else lastStickX
+                val curY = if (autoCenter) lastStickY * decay else lastStickY
 
-                val minMag = if (model.autoCenter) 0.15f else 0.01f
+                val minMag = if (autoCenter) 0.15f else 0.01f
                 if (abs(curX) > minMag || abs(curY) > minMag) {
                     // The accepted position is already shaped; retained output must
                     // exactly match the final touch, including small adjustments.
                     sendPosition(curX, curY, capturedScope)
-                    capturedScope?.setRetained(!model.autoCenter, ::retainedReplaced)
+                    capturedScope?.setRetained(!autoCenter, ::retainedReplaced)
 
-                    if (model.autoCenter) decay *= 0.95f      // glide only in snap‑back mode
+                    if (autoCenter) decay *= 0.95f      // glide only in snap‑back mode
                     uiHandler.postDelayed(this, sendIntervalMs)
-                } else if (model.autoCenter) {
+                } else if (autoCenter) {
                     // Only snap‑back sticks send a final 0,0 frame
                     sendCenter()
                 }
@@ -107,7 +109,7 @@ class ContinuousSender(
         continuousSender = null
 
         // Only force‑centre sticks that are *supposed* to auto‑centre
-        if (model.autoCenter) {
+        if (autoCenter) {
             sendCenter()   // unconditional – a harmless duplicate ‘0,0’ is fine
         }
         // Note: we no longer reset lastStickX/Y here – they’re kept for restart.

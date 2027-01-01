@@ -108,12 +108,21 @@ class SwipeHandler {
 
     private fun finish(view: ControlView, event: MotionEvent, index: Int, handoff: Boolean) {
         if (view.model.type == ControlType.TOUCHPAD) movePath(view, event, index)
+        else if (view.model.buttonAimEnabled) forwardAimHistory(view, event, index)
         forward(view, event, index, MotionEvent.ACTION_UP,
-            clamp = mode == ProfileSwipeMode.CONTROLS && view.model.type != ControlType.TOUCHPAD,
+            clamp = mode == ProfileSwipeMode.CONTROLS && view.model.type != ControlType.TOUCHPAD && !view.model.buttonAimEnabled,
             handoff = handoff)
     }
 
+    /** A quick out-and-back drag is not a stationary tap, even if MOVE/UP are batched. */
+    private fun forwardAimHistory(view: ControlView, event: MotionEvent, index: Int) {
+        for (history in 0 until event.historySize) {
+            forward(view, event, index, MotionEvent.ACTION_MOVE, history = history)
+        }
+    }
+
     private fun movePath(view: ControlView, event: MotionEvent, index: Int) {
+        if (view.model.buttonAimEnabled) forwardAimHistory(view, event, index)
         if (view.model.type == ControlType.TOUCHPAD) {
             // The whole raw path is delivered on this main-thread turn before a queued lock timer.
             for (history in 0 until event.historySize) forward(view, event, index, MotionEvent.ACTION_MOVE, history = history)

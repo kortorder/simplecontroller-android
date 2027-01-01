@@ -2,6 +2,13 @@
 
 ## User controls
 
+In Practice or with a connected Windows or Mac receiver, tap **Camera Follow**
+in either top menu or in **All controls**. Tap it again to switch it off.
+Move the strength slider in **All controls** to save the level on this phone.
+Your manual aim or a mouse control that suppresses assistance temporarily pauses
+Camera Follow. The menu reports what the phone requests. The receiver applies
+its own right-stick priority and timing.
+
 Movement controls offer **Exclude from Camera Follow**. When checked, their
 left-stick movement still moves the character but does not generate Camera
 Follow assistance. Camera Follow stays enabled for participating controls.
@@ -41,8 +48,9 @@ Applying reusable Button Aim, directional, manual TouchAim, or calibration
 tuning keeps the target control's exclusion setting, as those reusable profiles
 do not capture Camera Follow participation. Their existing schemas remain valid.
 
-Camera Follow runs in the Windows receiver. ConsoleBridge/Pico keeps its existing
-binary stick output and does not apply these receiver-only controls.
+Camera Follow runs locally in Practice and through the Windows or Mac
+receiver for computer play. It remains unavailable on the Pico and legacy
+ConsoleBridge routes.
 
 ## Receiver protocol
 
